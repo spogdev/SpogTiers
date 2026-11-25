@@ -82,6 +82,7 @@ def main():
     # The pinned glyph sits immediately after the generated ones.
     trailing = [
         ("DISCORD_CODEPOINT", "spogtiers:gui/discord/logo.png"),
+        ("HOLE_PICKAXE_CODEPOINT", "minecraft:item/netherite_pickaxe.png"),
     ]
     for position, (constant, path) in enumerate(trailing):
         want = FIRST + offset + position

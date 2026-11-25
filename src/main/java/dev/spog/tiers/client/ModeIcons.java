@@ -41,6 +41,13 @@ public final class ModeIcons {
 	 */
 	private static final int DISCORD_CODEPOINT = 0xE047;
 
+	/**
+	 * Hole PvP on a nametag: vanilla's netherite pickaxe, pinned right after
+	 * the Discord mark. The mode's own glyph is its shield logo, kept for the
+	 * tag editor.
+	 */
+	private static final int HOLE_PICKAXE_CODEPOINT = 0xE048;
+
 
 	/**
 	 * Modes per list, in the same sorted order the font generator walked, so
@@ -85,6 +92,12 @@ public final class ModeIcons {
 			return null;
 		}
 		return Component.literal(Character.toString(codepoint))
+				.setStyle(Style.EMPTY.withFont(FONT));
+	}
+
+	/** Hole PvP's icon on a nametag. */
+	public static Component holePickaxe() {
+		return Component.literal(Character.toString(HOLE_PICKAXE_CODEPOINT))
 				.setStyle(Style.EMPTY.withFont(FONT));
 	}
 

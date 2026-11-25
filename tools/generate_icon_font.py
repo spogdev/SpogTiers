@@ -37,8 +37,13 @@ FONT = os.path.join(
 FIRST = 0xE000
 
 # Not gamemode icons, so not walked with the lists.
+#
+# Hole PvP's nametag icon is vanilla's netherite pickaxe, read from the game's
+# own textures rather than copied in. Its shield logo stays the mode's glyph
+# above, which the tag editor's preview still draws.
 TRAILING = [
     ("spogtiers:gui/discord/logo.png", 9, 8),
+    ("minecraft:item/netherite_pickaxe.png", 8, 7),
 ]
 
 # Directories under modes/ that hold something other than a list's icons.
