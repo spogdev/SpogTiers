@@ -33,7 +33,16 @@ FONT = os.path.join(ASSETS, "spogtiers", "font", "icons.json")
 SPACE = os.path.join(ASSETS, "minecraft", "font", "include", "space.json")
 
 
+# Glyphs drawn from vanilla's textures, which are not on disk here. The value
+# is what advance() gives for the texture at the glyph's height.
+VANILLA = {
+    "minecraft:item/netherite_pickaxe.png": 9,  # 16x16, rightmost column 15
+}
+
+
 def advance(entry):
+    if entry["file"] in VANILLA:
+        return VANILLA[entry["file"]]
     namespace, path = entry["file"].split(":", 1)
     with Image.open(os.path.join(ASSETS, namespace, "textures", path)) as image:
         alpha = image.convert("RGBA").split()[3]

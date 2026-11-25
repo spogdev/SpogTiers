@@ -1908,8 +1908,7 @@ public class ProfileScreen extends Screen {
 			// mode we have no icon for, and a missing texture draws the magenta
 			// chequer across the row.
 			if (row.iconKey() != null && hasIcon(card.list(), row.iconKey())) {
-				Identifier icon = Identifier.of(
-						SpogTiers.MOD_ID, card.list().modeIconPath(row.iconKey()));
+				Identifier icon = rowIcon(card.list(), row.iconKey());
 				graphics.drawTexture(RenderPipelines.GUI_TEXTURED, icon,
 						textX, textY - 2, 0.0f, 0.0f,
 						MODE_ICON, MODE_ICON, 64, 64, 64, 64);
@@ -2067,6 +2066,21 @@ public class ProfileScreen extends Screen {
 	}
 
 	/** True when the list declares this mode, and so ships artwork for it. */
+	/**
+	 * A row's icon: the list's own artwork, except Hole PvP's, which shows
+	 * vanilla's netherite pickaxe here and on nametags. Its shield logo is
+	 * kept for where Hole PvP stands as a list, in the settings.
+	 */
+	private static Identifier rowIcon(TierList list, String modeKey) {
+		if (list == TierList.SUBTIERS && Gamemode.byKey(modeKey) == Gamemode.HOLE) {
+			return HOLE_PICKAXE;
+		}
+		return Identifier.of(SpogTiers.MOD_ID, list.modeIconPath(modeKey));
+	}
+
+	private static final Identifier HOLE_PICKAXE =
+			Identifier.ofVanilla("textures/item/netherite_pickaxe.png");
+
 	private static boolean hasIcon(TierList list, String modeKey) {
 		Gamemode mode = Gamemode.byKey(modeKey);
 		return mode != null && list.gamemodes().contains(mode);

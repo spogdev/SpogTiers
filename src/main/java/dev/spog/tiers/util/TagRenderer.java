@@ -689,7 +689,12 @@ public final class TagRenderer {
 		// modes only CatPVP and MCPvP rank have no Lunar equivalent, and they
 		// keep their own list's artwork rather than losing an icon.
 		Text glyph = GlyphIcons.of(SpogTiersClient.config().iconStyle, mode);
-		return glyph != null ? glyph : ModeIcons.of(list, mode.key());
+		if (glyph != null) {
+			return glyph;
+		}
+		// Hole PvP shows a netherite pickaxe in game; its shield logo is
+		// what the settings show.
+		return mode == Gamemode.HOLE ? ModeIcons.holePickaxe() : ModeIcons.of(list, mode.key());
 	}
 
 	/**
