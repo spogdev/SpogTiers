@@ -335,9 +335,10 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		tierPalette.setEnumEntries(SpogTiersConfig.TierPalette.values(),
 				SpogTiersConfig.TierPalette::title);
 		// The row's y is taken before the dropdown advances it, so the sample
-		// lands beside the control rather than under it.
+		// lands beside the control rather than under it. The dropdown ends at
+		// the panel's right padding, so the sample sits on its left.
 		int paletteY = body.y();
-		int sampleX = body.controlX() + SporeTheme.CONTROL_W + 12;
+		int sampleX = body.controlX() - 12 - paletteSampleWidth(body);
 		body.dropdown("Tier Colors", tierPalette, config.tierPalette,
 				"Which palette the tier colors are drawn from, everywhere in the mod");
 		drawPaletteSample(body, config.tierPalette, sampleX, paletteY);
@@ -459,6 +460,15 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	 * <p>MT shades are used, which are the midpoints of each tier's HT and LT,
 	 * so one example stands for the three colours that tier can appear in.
 	 */
+	/** How wide {@link #drawPaletteSample} draws, so it can be placed by its right edge. */
+	private static int paletteSampleWidth(Body body) {
+		int width = 0;
+		for (int tier = 5; tier >= 1; tier--) {
+			width += body.font().width("T" + tier) + 8;
+		}
+		return width - 8;
+	}
+
 	private void drawPaletteSample(Body body, SpogTiersConfig.TierPalette choice,
 			int x, int y) {
 		int cursor = x;
