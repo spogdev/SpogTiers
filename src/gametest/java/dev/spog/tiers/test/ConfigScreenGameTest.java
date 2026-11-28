@@ -49,6 +49,17 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 			context.takeScreenshot("spogtiers-" + tab.name().toLowerCase(Locale.ROOT));
 		}
 
+		// The pointer in the empty middle of the Tier Colors row and of a
+		// tierlist row, so the screenshots show the whole row lighting up.
+		context.runOnClient(client -> screen.openTabForTest(ConfigScreen.Tab.TIER_LISTS));
+		context.getInput().setCursorPos(300, 156);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-hover-tierlist");
+		context.getInput().setCursorPos(300, 68);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-hover-tier-colors");
+		context.getInput().setCursorPos(0, 0);
+
 		// The harness requires the client to end on the title screen, so one
 		// test cannot leave a screen open for the next to trip over.
 		context.setScreen(TitleScreen::new);
