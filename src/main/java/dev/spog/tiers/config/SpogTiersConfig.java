@@ -270,6 +270,13 @@ public class SpogTiersConfig {
 	 */
 	public List<String> tierPeekModes = new ArrayList<>();
 
+	/**
+	 * Tierlists Tier Peek shows whole, by {@link TierList#name}: every
+	 * gamemode on the list, whatever its own switch says. Hole PvP is not
+	 * included with SubTiers; it has its own switch.
+	 */
+	public List<String> tierPeekLists = new ArrayList<>();
+
 	/** Where Tier Peek draws. */
 	public enum TierPeekDisplay {
 		HUD("HUD"),
@@ -329,6 +336,17 @@ public class SpogTiersConfig {
 
 	public boolean isPeeked(TierList list, Gamemode mode) {
 		return tierPeekModes.contains(tierPeekKey(list, mode));
+	}
+
+	public boolean isPeekedWhole(TierList list) {
+		return tierPeekLists.contains(list.name());
+	}
+
+	public void setPeekedWhole(TierList list, boolean value) {
+		tierPeekLists.remove(list.name());
+		if (value) {
+			tierPeekLists.add(list.name());
+		}
 	}
 
 	public void setPeeked(TierList list, Gamemode mode, boolean value) {
@@ -896,6 +914,9 @@ public class SpogTiersConfig {
 			tierPeekWorldPosition = TierPeekPosition.ABOVE;
 		}
 		tierPeekWorldDistance = Math.clamp(Math.round(tierPeekWorldDistance * 5.0) / 5.0, 0.0, 4.0);
+		if (tierPeekLists == null) {
+			tierPeekLists = new ArrayList<>();
+		}
 		if (tierPeekModes == null) {
 			tierPeekModes = new ArrayList<>();
 		}
