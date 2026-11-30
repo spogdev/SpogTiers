@@ -49,6 +49,13 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 			context.takeScreenshot("spogtiers-" + tab.name().toLowerCase(Locale.ROOT));
 		}
 
+		// The pointer on a switch row of the tag editor's settings, so its row
+		// highlight is seen.
+		context.runOnClient(client -> screen.openTabForTest(ConfigScreen.Tab.NAMETAG));
+		context.getInput().setCursorPos(80, 131);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-nametag-hover");
+
 		// Tier Peek with a few tiers on, under each display, so both sets of
 		// per-display settings and the switches in both states are seen.
 		context.runOnClient(client -> {

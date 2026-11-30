@@ -2313,6 +2313,13 @@ public final class TagEditor {
 		int height = 16;
 		int boxWidth = 22;
 		int boxX = right - boxWidth;
+		boolean hovered = overRow(mouseX, mouseY, x, right + PADDING, y);
+		// The settings tabs' row highlight: the same band round the switch,
+		// reaching four pixels past the row's text and switch each side.
+		if (hovered) {
+			SporeDraw.roundedFill(graphics, x - 4, y - 1, right + 4, y + height + 1,
+					SporeTheme.CONTROL_RADIUS, SporeTheme.ROW_HOVER);
+		}
 		graphics.text(font, Component.literal(label), x, y + 4, LABEL_COLOR);
 		SporeDraw.roundedFill(graphics, boxX, y + 2, boxX + boxWidth, y + height - 2,
 				SporeTheme.SWITCH_RADIUS, on ? ON_FILL : OFF_FILL);
@@ -2322,7 +2329,7 @@ public final class TagEditor {
 		// Asked of overRow rather than of the painted box, because the whole
 		// row takes the click here: ringing only on the box would leave most
 		// of what is clickable saying nothing.
-		if (overRow(mouseX, mouseY, x, right + PADDING, y)) {
+		if (hovered) {
 			ring(graphics, boxX - 1, y + 1, boxX + boxWidth + 1, y + height - 1);
 		}
 		buttons.add(new Button(id, x, y, right, y + height, true));

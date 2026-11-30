@@ -176,13 +176,14 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	}
 
 	/**
-	 * The editor fills the body with three panels of its own, so a frame
-	 * around them would only draw a line across their tops joining them
-	 * together, and the right-hand panel scrolls on its own.
+	 * The editor lays out three panels of its own, and the right-hand one
+	 * scrolls on its own, so it draws its own inside; but inside the page's
+	 * frame, so the open tab leads into a page like every other tab's
+	 * rather than onto panels floating under the tab row.
 	 */
 	@Override
 	protected BodyStyle bodyStyle(Tab tab) {
-		return tab == Tab.NAMETAG ? BodyStyle.BARE : BodyStyle.FRAMED;
+		return tab == Tab.NAMETAG ? BodyStyle.BOXED : BodyStyle.FRAMED;
 	}
 
 	@Override
@@ -248,9 +249,10 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 				break;
 			}
 		}
-		// SporeUI hands a bare tab the body from the line the tabs stand on, so
-		// the panels would otherwise sit directly against it.
-		tagEditor.draw(graphics, left, top + TAG_EDITOR_GAP, right, bottom, mouseX, mouseY);
+		// Inside the page's own frame, padded off it on every side the way the
+		// settings tabs' rows are.
+		tagEditor.draw(graphics, left + TAG_EDITOR_GAP, top + TAG_EDITOR_GAP,
+				right - TAG_EDITOR_GAP, bottom, mouseX, mouseY);
 		// Lined up with the right panel's edge rather than the screen's
 		// margin, so the row of buttons ends where the panels above it do, at
 		// the same height Done sits at.
