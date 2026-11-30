@@ -1,6 +1,7 @@
 package dev.spog.tiers.mixin;
 
 import dev.spog.tiers.client.QuickTiers;
+import dev.spog.tiers.client.TierPeek;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.option.KeyBinding;
 import org.spongepowered.asm.mixin.Mixin;
@@ -11,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.Arrays;
 
 /**
- * Registers our key binding with vanilla.
+ * Registers our key bindings with vanilla.
  *
  * <p>Being in {@code GameOptions.allKeys} is what makes the game draw the
  * binding in the Controls screen and write the chosen key to options.txt.
@@ -28,8 +29,12 @@ public abstract class GameOptionsMixin {
 	@Inject(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/option/GameOptions;load()V"))
 	private void spogtiers$addKeyBindings(CallbackInfo info) {
 		GameOptions options = (GameOptions) (Object) this;
-		KeyBinding binding = QuickTiers.binding();
+		for (KeyBinding binding : new KeyBinding[] {QuickTiers.binding(), TierPeek.binding()}) {
+			add(options, binding);
+		}
+	}
 
+	private static void add(GameOptions options, KeyBinding binding) {
 		for (KeyBinding existing : options.allKeys) {
 			if (existing == binding) {
 				return;

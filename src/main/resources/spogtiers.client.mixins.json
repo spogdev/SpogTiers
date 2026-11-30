@@ -15,6 +15,7 @@
 		"ClientCommandsMixin",
 		"ChatHudMixin",
 		"GameOptionsMixin",
+		"HudMixin",
 		"GameOptionsAccessor"
 	],
 	"injectors": {

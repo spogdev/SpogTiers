@@ -6,8 +6,10 @@ import dev.spog.spore.ui.screen.SporeConfigScreen;
 import dev.spog.spore.ui.screen.SporeTab;
 import dev.spog.spore.ui.theme.SporeTheme;
 import dev.spog.spore.ui.widget.SporeDropdown;
+import dev.spog.spore.ui.widget.SporeSlider;
 import dev.spog.tiers.SpogTiers;
 import dev.spog.tiers.SpogTiersClient;
+import dev.spog.tiers.client.TierPeek;
 import dev.spog.tiers.compat.NametagTweaks;
 import dev.spog.tiers.config.SpogTiersConfig;
 import dev.spog.tiers.data.Gamemode;
@@ -54,6 +56,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		// large diff that says nothing. Only the titles are what anyone sees.
 		GENERAL("Profiles"),
 		NAMETAG("Tier Tagger"),
+		TIER_PEEK("Tier Peek"),
 		TIER_LISTS("Tiers"),
 		TAB("Tab"),
 		TOASTS("Toasts"),
@@ -82,6 +85,10 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 
 	/** Tab tab: the player count above which sorting is left alone. */
 	private SporeDropdown<Integer> tabLimit;
+
+	/** Tier Peek tab: where it shows, and what its rows above heads sit on. */
+	private SporeDropdown<SpogTiersConfig.TierPeekDisplay> peekDisplay;
+	private SporeDropdown<SpogTiersConfig.TierPeekBackground> peekBackground;
 
 	/** The nametag tab, which is its own editor rather than a list of rows. */
 	private final TagEditor tagEditor = new TagEditor(
@@ -123,6 +130,14 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		});
 		tierPalette = new SporeDropdown<>(value -> {
 			config.tierPalette = value;
+			config.save();
+		});
+		peekDisplay = new SporeDropdown<>(value -> {
+			config.tierPeekDisplay = value;
+			config.save();
+		});
+		peekBackground = new SporeDropdown<>(value -> {
+			config.tierPeekWorldBackground = value;
 			config.save();
 		});
 	}
@@ -176,6 +191,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 			case GENERAL -> drawGeneral(body);
 			case TAB -> drawTabList(body);
 			case TIER_LISTS -> drawTierLists(body);
+			case TIER_PEEK -> drawTierPeek(body);
 			case TOASTS -> drawToasts(body);
 			case INTEGRATIONS -> drawIntegrations(body);
 			// Drawn by drawBareTab instead: it is a bare tab.
@@ -431,6 +447,147 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		});
 		body.columnSwitch(1, 2, shown, available, value -> {
 			config.holePvp = value;
+			config.save();
+		});
+
+		body.advance(SporeTheme.ROW_HEIGHT);
+	}
+
+	/**
+	 * The Tier Peek tab: where it shows, that display's own settings, then
+	 * which tiers it shows.
+	 *
+	 * <p>Only the chosen display's settings are offered: a HUD position means
+	 * nothing to rows drawn above heads, and the reverse.
+	 */
+	private void drawTierPeek(Body body) {
+		SpogTiersConfig config = config();
+
+		body.section("Display");
+
+		peekDisplay.setEnumEntries(SpogTiersConfig.TierPeekDisplay.values(),
+				SpogTiersConfig.TierPeekDisplay::title);
+		body.dropdown("Display", peekDisplay, config.tierPeekDisplay,
+				"Where the tiers are shown while the Tier Peek key is held");
+
+		if (config.tierPeekDisplay == SpogTiersConfig.TierPeekDisplay.HUD) {
+			drawPeekPositionRow(body, config);
+			drawPeekScaleRow(body, config);
+			body.toggle("HUD Background", config.tierPeekHudBackground,
+					"Draw the HUD on a panel",
+					value -> {
+						config.tierPeekHudBackground = value;
+						config.save();
+					});
+		} else {
+			peekBackground.setEnumEntries(SpogTiersConfig.TierPeekBackground.values(),
+					SpogTiersConfig.TierPeekBackground::title);
+			body.dropdown("Background", peekBackground, config.tierPeekWorldBackground,
+					"What the rows above heads are drawn on");
+		}
+
+		body.section("Gamemodes");
+
+		for (TierPeek.Entry entry : TierPeek.all()) {
+			drawPeekRow(body, config, entry);
+		}
+	}
+
+	/**
+	 * The HUD's position: two half-width sliders on one row, as Relay has it.
+	 *
+	 * <p>Drawn by hand because it is two controls sharing a label, which no
+	 * row helper describes. The halves are measured from the control column
+	 * so they end where every other control does.
+	 */
+	private void drawPeekPositionRow(Body body, SpogTiersConfig config) {
+		Text title = Text.literal("HUD Position");
+		body.hoverControlRow();
+		body.graphics().drawText(body.font(), title,
+				body.x(), body.controlLabelY(), SporeTheme.LABEL_COLOR, false);
+
+		int half = (SporeTheme.CONTROL_W - 6) / 2;
+		int leftX = body.controlX();
+		int rightX = leftX + half + 6;
+		int top = body.y() - 4;
+
+		SporeSlider.bar(body.graphics(), body.font(), leftX, top, half, config.tierPeekHudX,
+				"X " + Math.round(config.tierPeekHudX * 100) + "%", true,
+				body.mouseX(), body.mouseY());
+		body.addSliderZone(leftX, top, half, px -> {
+			config.tierPeekHudX = Math.clamp((double) (px - leftX) / half, 0.0, 1.0);
+			config.save();
+		});
+
+		SporeSlider.bar(body.graphics(), body.font(), rightX, top, half, config.tierPeekHudY,
+				"Y " + Math.round(config.tierPeekHudY * 100) + "%", true,
+				body.mouseX(), body.mouseY());
+		body.addSliderZone(rightX, top, half, px -> {
+			config.tierPeekHudY = Math.clamp((double) (px - rightX) / half, 0.0, 1.0);
+			config.save();
+		});
+
+		body.tooltipFor(body.x(), body.controlLabelY() - 2,
+				body.x() + body.font().getWidth(title), body.controlLabelY() + 10,
+				Text.literal("Where the HUD sits, as a share of the screen"));
+		body.advance(SporeTheme.ROW_HEIGHT + 2);
+	}
+
+	/** The HUD's size, which runs 0.5..2.0 rather than over a list of steps. */
+	private void drawPeekScaleRow(Body body, SpogTiersConfig config) {
+		body.hoverControlRow();
+		body.graphics().drawText(body.font(), Text.literal("HUD Size"),
+				body.x(), body.controlLabelY(), SporeTheme.LABEL_COLOR, false);
+
+		int barX = body.controlX();
+		int top = body.y() - 4;
+		SporeSlider.bar(body.graphics(), body.font(), barX, top, SporeTheme.CONTROL_W,
+				(config.tierPeekHudScale - 0.5) / 1.5,
+				SporeSlider.formatScale(config.tierPeekHudScale), true,
+				body.mouseX(), body.mouseY());
+		body.addSliderZone(barX, top, SporeTheme.CONTROL_W, px -> {
+			double f = Math.clamp((double) (px - barX) / SporeTheme.CONTROL_W, 0.0, 1.0);
+			// Twentieth steps, so the value lands on round numbers instead of 1.37x.
+			config.tierPeekHudScale = Math.round((0.5 + f * 1.5) * 20.0) / 20.0;
+			config.save();
+		});
+		body.advance(SporeTheme.ROW_HEIGHT + 2);
+	}
+
+	/** Size of the list's logo pinned over a gamemode icon's corner. */
+	private static final int BADGE_SIZE = 8;
+
+	/**
+	 * One tier on the checklist: the gamemode's icon with its list's logo
+	 * small over the corner, the list and gamemode, and a switch at the end.
+	 *
+	 * <p>The switch is dead while the list is hidden, since nothing is looked
+	 * up for it then.
+	 */
+	private void drawPeekRow(Body body, SpogTiersConfig config, TierPeek.Entry entry) {
+		boolean available = TierPeek.available(config, entry);
+		boolean on = config.isPeeked(entry.list(), entry.mode());
+
+		int rowY = body.y();
+		if (body.rowHovered()) {
+			body.highlightRow();
+		}
+		int iconY = rowY - 3;
+		body.graphics().drawTexture(RenderPipelines.GUI_TEXTURED,
+				modeIcon(entry.list(), entry.mode()),
+				body.x(), iconY, 0.0f, 0.0f,
+				LOGO_SIZE, LOGO_SIZE, 64, 64, 64, 64);
+		// Hung two pixels off the icon's bottom-right corner, so it reads as a
+		// badge on the icon rather than a second icon squeezed in beside it.
+		body.graphics().drawTexture(RenderPipelines.GUI_TEXTURED, logoOf(entry.list()),
+				body.x() + LOGO_SIZE - BADGE_SIZE + 2, iconY + LOGO_SIZE - BADGE_SIZE + 2,
+				0.0f, 0.0f, BADGE_SIZE, BADGE_SIZE, 64, 64, 64, 64);
+		body.graphics().drawTextWithShadow(body.font(), Text.literal(entry.title()),
+				body.x() + LOGO_SIZE + 6, rowY,
+				available ? SporeTheme.TITLE_COLOR : SporeTheme.MUTED_COLOR);
+
+		body.columnSwitch(0, 1, on && available, available, value -> {
+			config.setPeeked(entry.list(), entry.mode(), value);
 			config.save();
 		});
 

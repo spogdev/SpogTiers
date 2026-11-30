@@ -20,6 +20,7 @@ import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -227,6 +228,86 @@ public class SpogTiersConfig {
 	 * are drawn by the game, which decides shadowing there for itself.
 	 */
 	public TextShadow textShadow = TextShadow.AUTO;
+
+	/** Where Tier Peek shows its tiers while its key is held. */
+	public TierPeekDisplay tierPeekDisplay = TierPeekDisplay.HUD;
+
+	/**
+	 * Tier Peek's HUD anchor, as a fraction of the screen, so it stays put
+	 * through resolution and GUI-scale changes. Just below and right of the
+	 * crosshair by default, beside the player it describes.
+	 */
+	public double tierPeekHudX = 0.52;
+	public double tierPeekHudY = 0.52;
+
+	/** Tier Peek's HUD size multiplier, 0.5 to 2.0. */
+	public double tierPeekHudScale = 1.0;
+
+	/** Whether Tier Peek's HUD sits on a panel. */
+	public boolean tierPeekHudBackground = true;
+
+	/** What Tier Peek's rows above heads are drawn on. */
+	public TierPeekBackground tierPeekWorldBackground = TierPeekBackground.SPOGTIERS;
+
+	/**
+	 * The tiers Tier Peek shows, each as {@link #tierPeekKey}.
+	 *
+	 * <p>Empty by default: there is no one list everyone wants, and the empty
+	 * state says where to choose.
+	 */
+	public List<String> tierPeekModes = new ArrayList<>();
+
+	/** Where Tier Peek draws. */
+	public enum TierPeekDisplay {
+		HUD("HUD"),
+		IN_WORLD("In World");
+
+		private final String title;
+
+		TierPeekDisplay(String title) {
+			this.title = title;
+		}
+
+		public String title() {
+			return title;
+		}
+	}
+
+	/** What Tier Peek's rows above heads sit on. */
+	public enum TierPeekBackground {
+		/** The HUD panel's colour, from SporeUI. */
+		SPOGTIERS("SpogTiers"),
+		OFF("Off"),
+		/** Whatever the nameplate itself is drawn on. */
+		MATCH_NAMETAG("Match Nametag");
+
+		private final String title;
+
+		TierPeekBackground(String title) {
+			this.title = title;
+		}
+
+		public String title() {
+			return title;
+		}
+	}
+
+	/** How a tier is stored in {@link #tierPeekModes}. */
+	public static String tierPeekKey(TierList list, Gamemode mode) {
+		return list.name() + ":" + mode.name();
+	}
+
+	public boolean isPeeked(TierList list, Gamemode mode) {
+		return tierPeekModes.contains(tierPeekKey(list, mode));
+	}
+
+	public void setPeeked(TierList list, Gamemode mode, boolean value) {
+		String key = tierPeekKey(list, mode);
+		tierPeekModes.remove(key);
+		if (value) {
+			tierPeekModes.add(key);
+		}
+	}
 
 	/** Where a tier icon's artwork comes from. */
 	public enum IconStyle {
@@ -775,6 +856,18 @@ public class SpogTiersConfig {
 		if (iconStyle == null) {
 			iconStyle = IconStyle.DEFAULT;
 		}
+		if (tierPeekDisplay == null) {
+			tierPeekDisplay = TierPeekDisplay.HUD;
+		}
+		if (tierPeekWorldBackground == null) {
+			tierPeekWorldBackground = TierPeekBackground.SPOGTIERS;
+		}
+		if (tierPeekModes == null) {
+			tierPeekModes = new ArrayList<>();
+		}
+		tierPeekHudX = Math.clamp(tierPeekHudX, 0.0, 1.0);
+		tierPeekHudY = Math.clamp(tierPeekHudY, 0.0, 1.0);
+		tierPeekHudScale = Math.clamp(tierPeekHudScale, 0.5, 2.0);
 		if (leftTag == null) {
 			leftTag = new TagSlot(true, TierList.PVPTIERS, null);
 		}

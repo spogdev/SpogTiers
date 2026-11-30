@@ -1,5 +1,6 @@
 package dev.spog.tiers.client.render;
 
+import dev.spog.spore.ui.theme.SporeTheme;
 import dev.spog.tiers.compat.NametagTweaks;
 import dev.spog.tiers.util.AboveLabel;
 import dev.spog.tiers.util.NameShift;
@@ -15,6 +16,8 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Vec3d;
+
+import java.util.List;
 
 /**
  * Draws the above-name tag as its own line, stacked over the nameplate.
@@ -79,8 +82,9 @@ public final class AboveLabelRenderer {
 			OrderedRenderCommandQueue queue, CameraRenderState camera) {
 		Text above = AboveLabel.get(state);
 		Text below = AboveLabel.getBelow(state);
+		List<Text> peek = AboveLabel.getPeek(state);
 		Vec3d attachment = state.nameLabelPos;
-		if ((above == null && below == null) || attachment == null) {
+		if ((above == null && below == null && peek == null) || attachment == null) {
 			return;
 		}
 		// Nothing without a name to hang off: when that mod is hiding the
@@ -142,7 +146,40 @@ public final class AboveLabelRenderer {
 			line(queue, matrices, font, RowPadding.row(below, widest), -LINE_OFFSET - raise, shift,
 					seeThrough, light, background);
 		}
+		if (peek != null) {
+			peekRows(queue, matrices, font, peek, -raise + (above != null ? LINE_OFFSET : 0),
+					shift, seeThrough, light, background);
+		}
 		matrices.pop();
+	}
+
+	/**
+	 * Tier Peek's rows, stacked upward from the top of the rows already there.
+	 *
+	 * <p>Padded to the widest of themselves, so they read as one column, and
+	 * on whichever backdrop the setting picks: SporeUI's HUD colour, none, or
+	 * the plate's own.
+	 *
+	 * @param top the y of the topmost row already drawn
+	 */
+	private static void peekRows(OrderedRenderCommandQueue queue, MatrixStack matrices,
+			TextRenderer font, List<Text> rows, float top, float shift, boolean seeThrough,
+			int light, int plateBackground) {
+		var config = dev.spog.tiers.SpogTiersClient.config();
+		int background = switch (config.tierPeekWorldBackground) {
+			case SPOGTIERS -> SporeTheme.HUD_FILL;
+			case OFF -> 0;
+			case MATCH_NAMETAG -> plateBackground;
+		};
+		int widest = 0;
+		for (Text row : rows) {
+			widest = Math.max(widest, font.getWidth(row));
+		}
+		for (int i = 0; i < rows.size(); i++) {
+			float y = top + (rows.size() - i) * LINE_OFFSET;
+			line(queue, matrices, font, RowPadding.pad(rows.get(i), widest), y, shift,
+					seeThrough, light, background);
+		}
 	}
 
 	/**
