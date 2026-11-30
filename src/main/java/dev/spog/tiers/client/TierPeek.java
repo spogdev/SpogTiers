@@ -71,17 +71,6 @@ public final class TierPeek {
 	}
 
 	/**
-	 * Whether an entry can be shown at all: its list must be looked up, and
-	 * Hole PvP has a switch of its own besides.
-	 */
-	public static boolean available(SpogTiersConfig config, Entry entry) {
-		if (entry.mode() == Gamemode.HOLE) {
-			return config.isHolePvpShown();
-		}
-		return config.isEnabled(entry.list());
-	}
-
-	/**
 	 * Whether an entry is switched on: by its own switch, or by its whole
 	 * list's. Hole PvP has only its own.
 	 */
@@ -109,7 +98,7 @@ public final class TierPeek {
 	public static List<Entry> selected(SpogTiersConfig config) {
 		List<Entry> out = new ArrayList<>();
 		for (Entry entry : all()) {
-			if (peeked(config, entry) && available(config, entry)) {
+			if (peeked(config, entry)) {
 				out.add(entry);
 			}
 		}
@@ -186,6 +175,26 @@ public final class TierPeek {
 					TagRenderer.tierText(tier)));
 		}
 		return rows.isEmpty() ? null : rows;
+	}
+
+	/**
+	 * The HUD panel's fill at an opacity, in percent. The border fades with
+	 * it, keeping the proportion SporeUI's own panel has between the two.
+	 */
+	public static int panelFill(int percent) {
+		return withAlpha(SporeTheme.HUD_FILL, Math.round(percent * 2.55f));
+	}
+
+	/** The HUD panel's border to go with {@link #panelFill}. */
+	public static int panelBorder(int percent) {
+		int fillAlpha = SporeTheme.HUD_FILL >>> 24;
+		int borderAlpha = SporeTheme.HUD_BORDER >>> 24;
+		return withAlpha(SporeTheme.HUD_BORDER,
+				Math.min(255, Math.round(percent * 2.55f * borderAlpha / fillAlpha)));
+	}
+
+	private static int withAlpha(int color, int alpha) {
+		return alpha << 24 | color & 0xFFFFFF;
 	}
 
 	/** One player's ranked tier for an entry, or null. */
@@ -386,7 +395,8 @@ public final class TierPeek {
 		pose.translate(baseX, baseY);
 		pose.scale(scale, scale);
 		if (background) {
-			SporeDraw.hudPanel(graphics, 0, 0, width, height);
+			SporeDraw.roundedPanel(graphics, 0, 0, width, height, SporeTheme.PANEL_RADIUS,
+					panelFill(config.tierPeekHudOpacity), panelBorder(config.tierPeekHudOpacity));
 		}
 		// A shadow only without a panel, where the text sits on the world.
 		boolean shadow = !background;

@@ -45,14 +45,6 @@ public final class TierPeekWorld {
 	/** Vanilla's emission for the in-view pass, so text never sits in shadow. */
 	private static final int EMISSION = 2;
 
-	/**
-	 * The HUD panel's border laid over its fill, as one colour. The panel's
-	 * pieces are drawn side by side rather than stacked, because two
-	 * translucent quads in the same place would each blend in and the edge
-	 * would come out darker than the HUD's.
-	 */
-	private static final int HUD_EDGE = over(SporeTheme.HUD_BORDER, SporeTheme.HUD_FILL);
-
 	private TierPeekWorld() {
 	}
 
@@ -133,7 +125,8 @@ public final class TierPeekWorld {
 		Font.DisplayMode backgroundMode = seeThrough ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL;
 		int light = state.lightCoords;
 		switch (background) {
-			case SPOGTIERS -> hudPanel(collector, poseStack, width, height, backgroundMode, light);
+			case SPOGTIERS -> hudPanel(collector, poseStack, width, height, backgroundMode, light,
+					config.tierPeekWorldOpacity);
 			case MATCH_NAMETAG -> {
 				int vanilla = (int) (Minecraft.getInstance().gameRenderer.gameRenderState()
 						.optionsRenderState.getBackgroundOpacity(0.25f) * 255.0f) << 24;
@@ -192,7 +185,13 @@ public final class TierPeekWorld {
 	 * so every pixel is blended exactly once.
 	 */
 	private static void hudPanel(SubmitNodeCollector collector, PoseStack poseStack, int width,
-			int height, Font.DisplayMode mode, int light) {
+			int height, Font.DisplayMode mode, int light, int opacity) {
+		int fill = TierPeek.panelFill(opacity);
+		// The border laid over the fill, as one colour. The pieces are drawn
+		// side by side rather than stacked, because two translucent quads in
+		// the same place would each blend in and the edge would come out
+		// darker than the HUD's.
+		int edgeColor = over(TierPeek.panelBorder(opacity), fill);
 		int radius = Math.min(SporeTheme.PANEL_RADIUS, height / 2);
 		int start = 0;
 		while (start < height) {
@@ -207,14 +206,14 @@ public final class TierPeekWorld {
 			if (edge) {
 				// The top and bottom rows are border from end to end.
 				collector.submitTextBackground(poseStack, inset, start, width - inset, end,
-						HUD_EDGE, mode, light);
+						edgeColor, mode, light);
 			} else {
 				collector.submitTextBackground(poseStack, inset, start, inset + 1, end,
-						HUD_EDGE, mode, light);
+						edgeColor, mode, light);
 				collector.submitTextBackground(poseStack, inset + 1, start, width - inset - 1, end,
-						SporeTheme.HUD_FILL, mode, light);
+						fill, mode, light);
 				collector.submitTextBackground(poseStack, width - inset - 1, start, width - inset, end,
-						HUD_EDGE, mode, light);
+						edgeColor, mode, light);
 			}
 			start = end;
 		}
