@@ -240,6 +240,10 @@ public final class TierPeek {
 	public static void drawHud(GuiGraphicsExtractor graphics) {
 		SpogTiersConfig config = SpogTiersClient.config();
 		if (config == null || !held()) {
+			// Let go of the key and the next press starts fresh, showing
+			// whoever is aimed at straight away.
+			shown = null;
+			shownSince = 0;
 			return;
 		}
 		Minecraft client = Minecraft.getInstance();
@@ -251,7 +255,7 @@ public final class TierPeek {
 			lines.add(Line.text("No gamemodes selected", SporeTheme.TITLE_COLOR));
 			lines.add(Line.text("Configure in Config -> Tiers", SporeTheme.MUTED_COLOR));
 		} else if (hud) {
-			Player target = lookedAt(client);
+			Player target = steadyTarget(lookedAt(client));
 			if (target == null) {
 				return;
 			}
@@ -277,6 +281,34 @@ public final class TierPeek {
 		}
 
 		draw(graphics, client.font, lines, config, hud);
+	}
+
+	/**
+	 * How long the HUD holds on to a player before it may switch to another,
+	 * or to no one, in milliseconds. Without it, sweeping the crosshair
+	 * across a crowd flickered the card from name to name.
+	 */
+	private static final long SWITCH_COOLDOWN_MS = 500;
+	/** The player the HUD is showing, or null. */
+	private static Player shown;
+	/** When {@link #shown} last changed. */
+	private static long shownSince;
+
+	/**
+	 * The player to show, given the one under the crosshair: the same one
+	 * until the cooldown has passed since the last change, then whoever is
+	 * aimed at. A player who leaves the world is dropped at once.
+	 */
+	private static Player steadyTarget(Player aimed) {
+		long now = System.currentTimeMillis();
+		if (shown != null && shown.isRemoved()) {
+			shown = null;
+		}
+		if (aimed != shown && now - shownSince >= SWITCH_COOLDOWN_MS) {
+			shown = aimed;
+			shownSince = now;
+		}
+		return shown;
 	}
 
 	/** How far to look for a player, in blocks. */
