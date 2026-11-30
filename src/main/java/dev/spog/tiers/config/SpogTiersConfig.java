@@ -249,6 +249,19 @@ public class SpogTiersConfig {
 	/** What Tier Peek's rows above heads are drawn on. */
 	public TierPeekBackground tierPeekWorldBackground = TierPeekBackground.SPOGTIERS;
 
+	/** Whether Tier Peek's rows in the world name their gamemode. */
+	public boolean tierPeekWorldNames = false;
+
+	/** Which side of a player Tier Peek's rows in the world sit on. */
+	public TierPeekPosition tierPeekWorldPosition = TierPeekPosition.ABOVE;
+
+	/**
+	 * How far Tier Peek's rows in the world sit from the player, in blocks:
+	 * above the head, or out from the side of the body. 0 to 4, in steps of
+	 * 0.2. Clear of the nameplate by default when above.
+	 */
+	public double tierPeekWorldDistance = 1.0;
+
 	/**
 	 * The tiers Tier Peek shows, each as {@link #tierPeekKey}.
 	 *
@@ -284,6 +297,23 @@ public class SpogTiersConfig {
 		private final String title;
 
 		TierPeekBackground(String title) {
+			this.title = title;
+		}
+
+		public String title() {
+			return title;
+		}
+	}
+
+	/** Where Tier Peek's rows sit around a player in the world. */
+	public enum TierPeekPosition {
+		ABOVE("Above"),
+		LEFT("Left"),
+		RIGHT("Right");
+
+		private final String title;
+
+		TierPeekPosition(String title) {
 			this.title = title;
 		}
 
@@ -862,6 +892,10 @@ public class SpogTiersConfig {
 		if (tierPeekWorldBackground == null) {
 			tierPeekWorldBackground = TierPeekBackground.SPOGTIERS;
 		}
+		if (tierPeekWorldPosition == null) {
+			tierPeekWorldPosition = TierPeekPosition.ABOVE;
+		}
+		tierPeekWorldDistance = Math.clamp(Math.round(tierPeekWorldDistance * 5.0) / 5.0, 0.0, 4.0);
 		if (tierPeekModes == null) {
 			tierPeekModes = new ArrayList<>();
 		}

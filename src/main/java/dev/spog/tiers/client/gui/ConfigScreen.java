@@ -6,6 +6,7 @@ import dev.spog.spore.ui.theme.SporeDraw;
 import dev.spog.spore.ui.theme.SporeTheme;
 import dev.spog.spore.ui.widget.SporeDropdown;
 import dev.spog.spore.ui.widget.SporeSlider;
+import dev.spog.spore.ui.widget.SporeTextBox;
 import dev.spog.tiers.SpogTiers;
 import dev.spog.tiers.SpogTiersClient;
 import dev.spog.tiers.client.TierPeek;
@@ -88,6 +89,16 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	/** Tier Peek tab: where it shows, and what its rows above heads sit on. */
 	private SporeDropdown<SpogTiersConfig.TierPeekDisplay> peekDisplay;
 	private SporeDropdown<SpogTiersConfig.TierPeekBackground> peekBackground;
+	private SporeDropdown<SpogTiersConfig.TierPeekPosition> peekPosition;
+
+	/**
+	 * Tier Peek tab: filters the gamemode list as it is typed in.
+	 *
+	 * <p>The query is kept apart from the box, which is rebuilt whenever the
+	 * window is resized, so a search survives that.
+	 */
+	private SporeTextBox peekSearch;
+	private String peekQuery = "";
 
 	/** The nametag tab, which is its own editor rather than a list of rows. */
 	private final TagEditor tagEditor = new TagEditor(
@@ -139,6 +150,14 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 			config.tierPeekWorldBackground = value;
 			config.save();
 		});
+		peekPosition = new SporeDropdown<>(value -> {
+			config.tierPeekWorldPosition = value;
+			config.save();
+		});
+		peekSearch = register(new SporeTextBox(font, SporeTheme.CONTROL_W,
+				Component.literal("Search"), value -> peekQuery = value));
+		peekSearch.setHint(Component.literal("Search gamemodes"));
+		peekSearch.setValue(peekQuery);
 	}
 
 	/**
@@ -482,14 +501,49 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 			peekBackground.setEnumEntries(SpogTiersConfig.TierPeekBackground.values(),
 					SpogTiersConfig.TierPeekBackground::title);
 			body.dropdown("Background", peekBackground, config.tierPeekWorldBackground,
-					"What the rows above heads are drawn on");
+					"What the tiers are drawn on");
+			peekPosition.setEnumEntries(SpogTiersConfig.TierPeekPosition.values(),
+					SpogTiersConfig.TierPeekPosition::title);
+			body.dropdown("Position", peekPosition, config.tierPeekWorldPosition,
+					"Which side of the player the tiers sit on");
+			drawPeekDistanceRow(body, config);
+			body.toggle("Gamemode Names", config.tierPeekWorldNames,
+					"Name each gamemode beside its icon",
+					value -> {
+						config.tierPeekWorldNames = value;
+						config.save();
+					});
 		}
 
 		body.section("Gamemodes");
 
+		body.textBox("Search", peekSearch, "Filter by tierlist or gamemode");
+
+		boolean any = false;
 		for (TierPeek.Entry entry : TierPeek.all()) {
-			drawPeekRow(body, config, entry);
+			if (matches(entry, peekQuery)) {
+				drawPeekRow(body, config, entry);
+				any = true;
+			}
 		}
+		if (!any) {
+			body.label("No gamemodes match");
+		}
+	}
+
+	/**
+	 * Whether a gamemode row answers a search: every word of it must appear
+	 * in the row's tierlist and gamemode, in any order, so "sword pvp" and
+	 * "pvptiers sword" both find PvPTiers Sword.
+	 */
+	private static boolean matches(TierPeek.Entry entry, String query) {
+		String title = entry.title().toLowerCase(java.util.Locale.ROOT);
+		for (String word : query.toLowerCase(java.util.Locale.ROOT).trim().split("\\s+")) {
+			if (!word.isEmpty() && !title.contains(word)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -533,6 +587,26 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	}
 
 	/** The HUD's size, which runs 0.5..2.0 rather than over a list of steps. */
+	/** The in-world card's distance from the player, in fifths of a block. */
+	private void drawPeekDistanceRow(Body body, SpogTiersConfig config) {
+		body.hoverControlRow();
+		body.graphics().text(body.font(), Component.literal("Distance"),
+				body.x(), body.controlLabelY(), SporeTheme.LABEL_COLOR, false);
+
+		int barX = body.controlX();
+		int top = body.y() - 4;
+		double distance = config.tierPeekWorldDistance;
+		SporeSlider.bar(body.graphics(), body.font(), barX, top, SporeTheme.CONTROL_W,
+				distance / 4.0, String.format(java.util.Locale.ROOT, "%.1f blocks", distance), true,
+				body.mouseX(), body.mouseY());
+		body.addSliderZone(barX, top, SporeTheme.CONTROL_W, px -> {
+			double f = Math.clamp((double) (px - barX) / SporeTheme.CONTROL_W, 0.0, 1.0);
+			config.tierPeekWorldDistance = Math.round(f * 4.0 * 5.0) / 5.0;
+			config.save();
+		});
+		body.advance(SporeTheme.ROW_HEIGHT + 2);
+	}
+
 	private void drawPeekScaleRow(Body body, SpogTiersConfig config) {
 		body.hoverControlRow();
 		body.graphics().text(body.font(), Component.literal("HUD Size"),
@@ -554,7 +628,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	}
 
 	/** Size of the list's logo pinned over a gamemode icon's corner. */
-	private static final int BADGE_SIZE = 8;
+	private static final int BADGE_SIZE = 10;
 
 	/**
 	 * One tier on the checklist: the gamemode's icon with its list's logo
@@ -576,10 +650,10 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 				modeIcon(entry.list(), entry.mode()),
 				body.x(), iconY, 0.0f, 0.0f,
 				LOGO_SIZE, LOGO_SIZE, 64, 64, 64, 64);
-		// Hung two pixels off the icon's bottom-right corner, so it reads as a
+		// Hung three pixels off the icon's bottom-right corner, so it reads as a
 		// badge on the icon rather than a second icon squeezed in beside it.
 		body.graphics().blit(RenderPipelines.GUI_TEXTURED, logoOf(entry.list()),
-				body.x() + LOGO_SIZE - BADGE_SIZE + 2, iconY + LOGO_SIZE - BADGE_SIZE + 2,
+				body.x() + LOGO_SIZE - BADGE_SIZE + 3, iconY + LOGO_SIZE - BADGE_SIZE + 3,
 				0.0f, 0.0f, BADGE_SIZE, BADGE_SIZE, 64, 64, 64, 64);
 		body.graphics().text(body.font(), Component.literal(entry.title()),
 				body.x() + LOGO_SIZE + 6, rowY,
