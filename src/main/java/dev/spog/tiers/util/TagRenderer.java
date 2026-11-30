@@ -683,8 +683,18 @@ public final class TagRenderer {
 		return candidate.position().ordinal() < current.position().ordinal();
 	}
 
+	/**
+	 * A tier's label in its colour, retirement marked as configured: the same
+	 * text a nametag draws.
+	 */
+	public static Component tierText(Tier tier) {
+		MutableComponent out = Component.empty();
+		appendTier(out, tier);
+		return out;
+	}
+
 	/** The icon for a tier found at {@code mode} on {@code list}. */
-	private static Component iconFor(TierList list, Gamemode mode) {
+	public static Component iconFor(TierList list, Gamemode mode) {
 		// A glyph style first, and only when it has one for this mode: the
 		// modes only CatPVP and MCPvP rank have no Lunar equivalent, and they
 		// keep their own list's artwork rather than losing an icon.

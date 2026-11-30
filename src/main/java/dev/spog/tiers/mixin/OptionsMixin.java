@@ -1,6 +1,7 @@
 package dev.spog.tiers.mixin;
 
 import dev.spog.tiers.client.QuickTiers;
+import dev.spog.tiers.client.TierPeek;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Options;
 import org.spongepowered.asm.mixin.Mixin;
@@ -11,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.Arrays;
 
 /**
- * Registers our key binding with vanilla.
+ * Registers our key bindings with vanilla.
  *
  * <p>Fabric's key-binding module is compiled against intermediary and cannot be
  * loaded on 26.x (see PORTING.md), so the binding is appended to
@@ -30,8 +31,12 @@ public abstract class OptionsMixin {
 	@Inject(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Options;load()V"))
 	private void spogtiers$addKeyMappings(CallbackInfo info) {
 		Options options = (Options) (Object) this;
-		KeyMapping binding = QuickTiers.binding();
+		for (KeyMapping binding : new KeyMapping[] {QuickTiers.binding(), TierPeek.binding()}) {
+			add(options, binding);
+		}
+	}
 
+	private static void add(Options options, KeyMapping binding) {
 		// The field is final, but only the reference is: a longer array has to
 		// be written back through the accessor below.
 		for (KeyMapping existing : options.keyMappings) {

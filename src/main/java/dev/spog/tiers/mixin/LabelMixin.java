@@ -1,6 +1,7 @@
 package dev.spog.tiers.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.spog.spore.ui.theme.SporeTheme;
 import dev.spog.tiers.compat.NametagTweaks;
 import dev.spog.tiers.util.AboveLabel;
 import dev.spog.tiers.util.NameShift;
@@ -21,6 +22,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.List;
 
 /**
  * Draws the above-name tag as its own line, stacked over the nameplate.
@@ -87,8 +90,9 @@ public class LabelMixin {
 			CallbackInfo ci) {
 		Component above = AboveLabel.get(state);
 		Component below = AboveLabel.getBelow(state);
+		List<Component> peek = AboveLabel.getPeek(state);
 		Vec3 attachment = state.nameTagAttachment;
-		if ((above == null && below == null) || attachment == null) {
+		if ((above == null && below == null && peek == null) || attachment == null) {
 			return;
 		}
 		// Nothing without a name to hang off: when that mod is hiding the
@@ -153,7 +157,40 @@ public class LabelMixin {
 					offset - LINE_OFFSET - raise, shift,
 					seeThrough, light, background);
 		}
+		if (peek != null) {
+			peekRows(collector, poseStack, font, peek, offset - raise + (above != null ? LINE_OFFSET : 0),
+					shift, seeThrough, light, background);
+		}
 		poseStack.popPose();
+	}
+
+	/**
+	 * Tier Peek's rows, stacked upward from the top of the rows already there.
+	 *
+	 * <p>Padded to the widest of themselves, so they read as one column, and
+	 * on whichever backdrop the setting picks: SporeUI's HUD colour, none, or
+	 * the plate's own.
+	 *
+	 * @param top the y of the topmost row already drawn
+	 */
+	private static void peekRows(SubmitNodeCollector collector, PoseStack poseStack, Font font,
+			List<Component> rows, float top, float shift, boolean seeThrough, int light,
+			int plateBackground) {
+		var config = dev.spog.tiers.SpogTiersClient.config();
+		int background = switch (config.tierPeekWorldBackground) {
+			case SPOGTIERS -> SporeTheme.HUD_FILL;
+			case OFF -> 0;
+			case MATCH_NAMETAG -> plateBackground;
+		};
+		int widest = 0;
+		for (Component row : rows) {
+			widest = Math.max(widest, font.width(row));
+		}
+		for (int i = 0; i < rows.size(); i++) {
+			float y = top + (rows.size() - i) * LINE_OFFSET;
+			line(collector, poseStack, font, RowPadding.pad(rows.get(i), widest), y, shift,
+					seeThrough, light, background);
+		}
 	}
 
 	/**
