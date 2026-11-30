@@ -186,6 +186,11 @@ public class Dropdown<T> {
 		if (contains(mouseX, mouseY, x, y, width, boxHeight)) {
 			return true;
 		}
+		return isOverList(font, mouseX, mouseY);
+	}
+
+	/** True when the list is open and the pointer is over it. */
+	public boolean isOverList(Font font, int mouseX, int mouseY) {
 		if (!open || entries.isEmpty()) {
 			return false;
 		}

@@ -44,6 +44,9 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	 */
 	private static final int TAG_EDITOR_GAP = SporeTheme.CARD_PADDING;
 
+	/** Where a pointer hidden by an open list is reported to what lies beneath it. */
+	private static final int OFF_SCREEN = -100_000;
+
 	public enum Tab implements SporeTab {
 		// The constants keep their old names: they are referred to all over
 		// this class and in the layout code, and renaming them would be a
@@ -183,6 +186,16 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	@Override
 	protected void drawBareTab(GuiGraphicsExtractor graphics, Tab tab, int left, int top,
 			int right, int bottom, int mouseX, int mouseY) {
+		// A pointer over an open list is over that list only, so nothing the
+		// list covers lights up or explains itself under it. The lists are
+		// where the last frame drew them, which is where they still are.
+		for (Dropdown<?> dropdown : tagEditor.dropdowns()) {
+			if (dropdown.isOverList(font, mouseX, mouseY)) {
+				mouseX = OFF_SCREEN;
+				mouseY = OFF_SCREEN;
+				break;
+			}
+		}
 		// SporeUI hands a bare tab the body from the line the tabs stand on, so
 		// the panels would otherwise sit directly against it.
 		tagEditor.draw(graphics, left, top + TAG_EDITOR_GAP, right, bottom, mouseX, mouseY);
@@ -334,9 +347,10 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		tierPalette.setEnumEntries(SpogTiersConfig.TierPalette.values(),
 				SpogTiersConfig.TierPalette::title);
 		// The row's y is taken before the dropdown advances it, so the sample
-		// lands beside the control rather than under it. The dropdown ends at
-		// the panel's right padding, so the sample sits on its left.
-		int paletteY = body.y();
+		// lands beside the control rather than under it, and level with the
+		// row's label and the dropdown's own text. The dropdown ends at the
+		// panel's right padding, so the sample sits on its left.
+		int paletteY = body.controlLabelY();
 		int sampleX = body.controlX() - 12 - paletteSampleWidth(body);
 		body.dropdown("Tier Colors", tierPalette, config.tierPalette,
 				"Which palette the tier colors are drawn from, everywhere in the mod");
@@ -498,6 +512,14 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		if (tagEditor.isHoldingElement()) {
 			graphics.requestCursor(hand(HandCursors.closed()));
 			return true;
+		}
+		// An open list next: it covers whatever is beneath it, so a text box
+		// or element under it must not show its own cursor through it.
+		for (Dropdown<?> dropdown : tagEditor.dropdowns()) {
+			if (dropdown.isOverList(font, mouseX, mouseY)) {
+				graphics.requestCursor(CursorTypes.POINTING_HAND);
+				return true;
+			}
 		}
 		// A text box next: it sits inside the same panel the rows do, so
 		// asking for the hand first would win and the box would never show the
