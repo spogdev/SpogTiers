@@ -446,7 +446,7 @@ public class TierService {
 	private void fetchAllConcurrently(UUID uuid) {
 		List<TierList> lists = new ArrayList<>();
 		for (TierList list : TierList.values()) {
-			if (config.isEnabled(list)) {
+			if (config.isFetched(list)) {
 				lists.add(list);
 			}
 		}
@@ -596,7 +596,7 @@ public class TierService {
 		boolean any = false;
 		Set<TierList> failed = ConcurrentHashMap.newKeySet();
 		for (TierList list : TierList.values()) {
-			if (!config.isEnabled(list)) {
+			if (!config.isFetched(list)) {
 				continue;
 			}
 			long startedAt = System.nanoTime();
@@ -678,7 +678,7 @@ public class TierService {
 			Set<TierList> stillFailing = ConcurrentHashMap.newKeySet();
 			List<CompletableFuture<Void>> pending = new ArrayList<>(lists.size());
 			for (TierList list : lists) {
-				if (!config.isEnabled(list) || !needsRetry(uuid, list)) {
+				if (!config.isFetched(list) || !needsRetry(uuid, list)) {
 					continue;
 				}
 				pending.add(CompletableFuture.runAsync(() -> {
@@ -719,7 +719,7 @@ public class TierService {
 	private void fillGaps(UUID uuid) {
 		Set<TierList> gaps = ConcurrentHashMap.newKeySet();
 		for (TierList list : TierList.values()) {
-			if (config.isEnabled(list) && needsRetry(uuid, list)) {
+			if (config.isFetched(list) && needsRetry(uuid, list)) {
 				gaps.add(list);
 			}
 		}
@@ -792,7 +792,7 @@ public class TierService {
 	 * out.
 	 */
 	private void addHolePvp(PlayerTiers result, UUID uuid) {
-		if (!config.isHolePvpShown()) {
+		if (!config.isHolePvpFetched()) {
 			return;
 		}
 		try {

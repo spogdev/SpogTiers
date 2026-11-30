@@ -1338,6 +1338,10 @@ public class ProfileScreen extends Screen {
 	 * the row is never actually empty.
 	 */
 	private int tileRowHeight() {
+		// No room kept for a row that is switched off: the model takes it.
+		if (!SpogTiersClient.config().showSkinSelector) {
+			return 0;
+		}
 		return TILE_SIZE + TILE_DROP;
 	}
 
@@ -1376,7 +1380,7 @@ public class ProfileScreen extends Screen {
 	 */
 	private void measureSkinTiles() {
 		tiles.clear();
-		if (skinWidget == null || exporting) {
+		if (skinWidget == null || exporting || !SpogTiersClient.config().showSkinSelector) {
 			return;
 		}
 		List<SkinHistory.Entry> entries = tileEntries();
@@ -1617,14 +1621,17 @@ public class ProfileScreen extends Screen {
 
 		List<Card> cards = new ArrayList<>();
 		for (TierList list : TierList.values()) {
-			if (!SpogTiersClient.config().isEnabled(list)) {
+			// SubTiers' card also carries Hole PvP, which has a switch of its
+			// own and keeps the card when SubTiers' is off.
+			if (!SpogTiersClient.config().isEnabled(list) && !(list == TierList.SUBTIERS
+					&& SpogTiersClient.config().isHolePvpShown())) {
 				continue;
 			}
 			PlayerTiers tiers = all.get(list);
 			if (tiers == null) {
 				continue;
 			}
-			List<Row> rows = collectRows(tiers);
+			List<Row> rows = collectRows(list, tiers);
 			if (!rows.isEmpty()) {
 				cards.add(new Card(list, rows));
 			}
@@ -2089,14 +2096,14 @@ public class ProfileScreen extends Screen {
 	 * Known gamemodes in enum order, then anything the provider added, with the
 	 * user's chosen ordering applied.
 	 */
-	private List<Row> collectRows(PlayerTiers tiers) {
+	private List<Row> collectRows(TierList list, PlayerTiers tiers) {
 		List<Row> rows = new ArrayList<>();
 		Set<String> seen = new LinkedHashSet<>();
 
 		for (Gamemode mode : Gamemode.values()) {
 			// Read from the switch rather than left to the fetch: a profile
 			// cached before it was turned off still carries the row.
-			if (mode == Gamemode.HOLE && !SpogTiersClient.config().isHolePvpShown()) {
+			if (!SpogTiersClient.config().isModeShown(list, mode)) {
 				continue;
 			}
 			Tier tier = tiers.get(mode);
