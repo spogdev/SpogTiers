@@ -52,9 +52,9 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		// this class and in the layout code, and renaming them would be a
 		// large diff that says nothing. Only the titles are what anyone sees.
 		GENERAL("Profiles"),
-		TAB("Tab"),
-		TIER_LISTS("Tiers"),
 		NAMETAG("Tier Tagger"),
+		TIER_LISTS("Tiers"),
+		TAB("Tab"),
 		TOASTS("Toasts"),
 		INTEGRATIONS("Integrations");
 
