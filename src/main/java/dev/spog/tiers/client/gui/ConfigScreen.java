@@ -100,6 +100,9 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	 */
 	private SporeTextBox tierSearch;
 	private String tierQuery = "";
+	/** The Tier Peek heading's span, which its switches are centred under. */
+	private int peekLeft;
+	private int peekRight;
 	/** The tierlists whose gamemodes are unfolded on the Tiers tab. */
 	private final java.util.Set<TierList> expanded = java.util.EnumSet.noneOf(TierList.class);
 
@@ -426,6 +429,8 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		int peekX = Math.min(body.columnX(2, COLUMNS) + (body.columnWidth() - peekWidth) / 2,
 				body.switchX() + dev.spog.spore.ui.widget.SporeSwitch.WIDTH - peekWidth);
 		body.graphics().text(body.font(), peekHeading, peekX, body.y(), SporeTheme.MUTED_COLOR);
+		peekLeft = peekX;
+		peekRight = peekX + peekWidth;
 		body.endHeadings();
 
 		boolean searching = !tierQuery.isBlank();
@@ -446,10 +451,18 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 			// A search opens every list it finds something in, so the
 			// matches are on screen rather than folded away.
 			boolean open = searching || expanded.contains(list);
+			int listTop = body.y();
 			drawTierListRow(body, config, list, open);
 			if (open) {
+				int modesTop = body.y();
 				for (TierPeek.Entry entry : modes) {
 					drawModeRow(body, config, entry);
+				}
+				// Framed only when opened by hand: a search opens every list
+				// it finds something in, and a stack of frames around each
+				// would be noise over what is already a filtered view.
+				if (!searching) {
+					drawFold(body, listTop, modesTop, body.y());
 				}
 			}
 		}
@@ -506,7 +519,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 			config.setEnabled(list, value);
 			config.save();
 		});
-		body.columnSwitch(2, COLUMNS, config.isPeekedWhole(list), true, value -> {
+		peekSwitch(body, config.isPeekedWhole(list), true, value -> {
 			config.setPeekedWhole(list, value);
 			config.save();
 		});
@@ -548,12 +561,72 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 					config.save();
 				});
 		boolean whole = config.isPeekedWhole(list);
-		body.columnSwitch(2, COLUMNS, TierPeek.peeked(config, entry), !whole, value -> {
+		peekSwitch(body, TierPeek.peeked(config, entry), !whole, value -> {
 			config.setPeeked(list, mode, value);
 			config.save();
 		});
 
 		body.advance(SporeTheme.ROW_HEIGHT);
+	}
+
+	/** The outline around an unfolded list's own row: the /tiers card border. */
+	private static final int FOLD_BORDER = SporeTheme.CARD_BORDER;
+	/** The outline around its gamemodes, a shade darker, hanging off the first. */
+	private static final int FOLD_INNER_BORDER = 0x70232A33;
+
+	/**
+	 * Frames an unfolded list: one outline round the list's row, and a
+	 * darker one round its gamemodes that hangs off the first's bottom edge,
+	 * the pair reading as a tab and the drawer it opened.
+	 *
+	 * <p>Each is cut from a rounded outline under a scissor, so the two meet
+	 * on straight sides and the shared edge is drawn once.
+	 *
+	 * @param listY the list row's y
+	 * @param modesY the first gamemode row's y
+	 * @param endY the y after the last gamemode row
+	 */
+	private static void drawFold(Body body, int listY, int modesY, int endY) {
+		var graphics = body.graphics();
+		// The row highlight's own band, so the frame sits just round it.
+		int left = body.x() - 4;
+		int right = body.right() - SporeTheme.CARD_PADDING + 4;
+		int top = listY - 6;
+		int middle = modesY - 6;
+		int bottom = endY - 6;
+		int radius = SporeTheme.PANEL_RADIUS;
+
+		graphics.enableScissor(left, top, right, middle);
+		SporeDraw.roundedOutline(graphics, left, top, right, middle + radius * 2, radius, FOLD_BORDER);
+		graphics.disableScissor();
+		graphics.fill(left, middle - 1, right, middle, FOLD_BORDER);
+
+		graphics.enableScissor(left, middle, right, bottom);
+		SporeDraw.roundedOutline(graphics, left, middle - radius * 2, right, bottom, radius,
+				FOLD_INNER_BORDER);
+		graphics.disableScissor();
+	}
+
+	/**
+	 * A Tier Peek switch, centred under its heading. The heading is wider
+	 * than a column and is kept inside the panel, so a column switch would
+	 * sit off to the right of it.
+	 */
+	private void peekSwitch(Body body, boolean on, boolean enabled,
+			java.util.function.Consumer<Boolean> onToggle) {
+		int centre = (peekLeft + peekRight) / 2;
+		int switchY = body.y() - 2;
+		dev.spog.spore.ui.widget.SporeSwitch.draw(body.graphics(),
+				centre - dev.spog.spore.ui.widget.SporeSwitch.WIDTH / 2, switchY, on, enabled,
+				body.mouseX(), body.mouseY());
+		if (enabled) {
+			int zoneTop = dev.spog.spore.ui.widget.SporeSwitch.zoneTop(switchY);
+			body.addZone(new Zone(peekLeft, zoneTop, peekRight,
+					zoneTop + dev.spog.spore.ui.widget.SporeSwitch.zoneHeight(), () -> {
+				onToggle.accept(!on);
+				click();
+			}));
+		}
 	}
 
 	/**
@@ -600,7 +673,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 			config.holePvp = value;
 			config.save();
 		});
-		body.columnSwitch(2, COLUMNS, config.isPeeked(TierList.SUBTIERS, Gamemode.HOLE), true,
+		peekSwitch(body, config.isPeeked(TierList.SUBTIERS, Gamemode.HOLE), true,
 				value -> {
 					config.setPeeked(TierList.SUBTIERS, Gamemode.HOLE, value);
 					config.save();
