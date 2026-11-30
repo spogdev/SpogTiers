@@ -578,8 +578,9 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	 * darker one round its gamemodes that hangs off the first's bottom edge,
 	 * the pair reading as a tab and the drawer it opened.
 	 *
-	 * <p>Each is cut from a rounded outline under a scissor, so the two meet
-	 * on straight sides and the shared edge is drawn once.
+	 * <p>The row's frame is a whole rounded outline, like a button. The
+	 * gamemodes' shares its bottom edge, and their rounded corners meet there,
+	 * each curving into the other; the shared edge is drawn once.
 	 *
 	 * @param listY the list row's y
 	 * @param endY the y after the last gamemode row
@@ -597,13 +598,12 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		int bottom = endY - SporeTheme.ROW_HEIGHT + SporeTheme.SWITCH_H + 2;
 		int radius = SporeTheme.PANEL_RADIUS;
 
-		graphics.enableScissor(left, top, right, middle);
-		SporeDraw.roundedOutline(graphics, left, top, right, middle + radius * 2, radius, FOLD_BORDER);
-		graphics.disableScissor();
-		graphics.fill(left, middle - 1, right, middle, FOLD_BORDER);
+		SporeDraw.roundedOutline(graphics, left, top, right, middle, radius, FOLD_BORDER);
 
+		// Starts on the row's bottom edge, so its own top corners curve up
+		// into the row's; that shared edge is the row's, and left to it.
 		graphics.enableScissor(left, middle, right, bottom);
-		SporeDraw.roundedOutline(graphics, left, middle - radius * 2, right, bottom, radius,
+		SporeDraw.roundedOutline(graphics, left, middle - 1, right, bottom, radius,
 				FOLD_INNER_BORDER);
 		graphics.disableScissor();
 	}
