@@ -3,7 +3,6 @@ package dev.spog.tiers.util;
 import net.minecraft.client.renderer.entity.state.TextDisplayEntityRenderState;
 import net.minecraft.network.chat.Component;
 
-import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -23,8 +22,6 @@ import java.util.WeakHashMap;
  */
 public final class DisplayAbove {
 	private static final Map<TextDisplayEntityRenderState, Component> LABELS = new WeakHashMap<>();
-	/** Tier Peek's rows for a display nametag, top first. */
-	private static final Map<TextDisplayEntityRenderState, List<Component>> PEEK = new WeakHashMap<>();
 
 	private DisplayAbove() {
 	}
@@ -39,17 +36,5 @@ public final class DisplayAbove {
 
 	public static Component get(TextDisplayEntityRenderState state) {
 		return LABELS.get(state);
-	}
-
-	public static void setPeek(TextDisplayEntityRenderState state, List<Component> rows) {
-		if (rows == null) {
-			PEEK.remove(state);
-		} else {
-			PEEK.put(state, rows);
-		}
-	}
-
-	public static List<Component> getPeek(TextDisplayEntityRenderState state) {
-		return PEEK.get(state);
 	}
 }
