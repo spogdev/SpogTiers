@@ -58,6 +58,18 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 		context.getInput().setCursorPos(300, 68);
 		context.waitTicks(5);
 		context.takeScreenshot("spogtiers-hover-tier-colors");
+
+		// The Tier Colors list open over the tierlist rows, with the pointer
+		// on the list: nothing under it may light up.
+		context.getInput().setCursorPos(750, 70);
+		context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(5);
+		context.getInput().setCursorPos(740, 112);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-list-over-rows");
+		context.getInput().setCursorPos(750, 70);
+		context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(5);
 		context.getInput().setCursorPos(0, 0);
 
 		// The harness requires the client to end on the title screen, so one
