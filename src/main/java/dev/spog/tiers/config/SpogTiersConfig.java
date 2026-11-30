@@ -246,6 +246,12 @@ public class SpogTiersConfig {
 	/** Whether Tier Peek's HUD sits on a panel. */
 	public boolean tierPeekHudBackground = true;
 
+	/** How opaque Tier Peek's HUD panel is, in percent. */
+	public int tierPeekHudOpacity = 70;
+
+	/** How opaque Tier Peek's in-world panel is on the SpogTiers background, in percent. */
+	public int tierPeekWorldOpacity = 70;
+
 	/** What Tier Peek's rows above heads are drawn on. */
 	public TierPeekBackground tierPeekWorldBackground = TierPeekBackground.SPOGTIERS;
 
@@ -431,6 +437,12 @@ public class SpogTiersConfig {
 
 	/** Hole PvP on nametags, where a tag element asks for it by name. */
 	public boolean holePvpTagged = true;
+
+	/** Gamemodes kept off nametags, as {@link #tierPeekKey}. */
+	public List<String> untaggedModes = new ArrayList<>();
+
+	/** Gamemodes kept off profiles, as {@link #tierPeekKey}. */
+	public List<String> hiddenModes = new ArrayList<>();
 
 	/**
 	 * Draw the {@code |} between a nametag's parts.
@@ -706,6 +718,9 @@ public class SpogTiersConfig {
 	 */
 	public boolean showCopyButton = false;
 
+	/** Show the row of past-skin heads under the model on the profile page. */
+	public boolean showSkinSelector = true;
+
 	/**
 	 * Show a toast when a newer SpogTiers is out for this Minecraft version.
 	 *
@@ -727,30 +742,93 @@ public class SpogTiersConfig {
 	}
 
 	/**
-	 * Whether this list may appear on a nametag.
-	 *
-	 * <p>A hidden list is never queried, so it cannot be tagged either however
-	 * this is set.
-	 */
-	/**
-	 * Whether Hole PvP is looked up and shown on profiles. It rides on
-	 * SubTiers, so a hidden SubTiers takes it with it.
+	 * Whether Hole PvP is shown on profiles. Its own switch, not SubTiers':
+	 * no switch on a row turns off another.
 	 */
 	public boolean isHolePvpShown() {
-		return isEnabled(TierList.SUBTIERS) && holePvp;
+		return holePvp;
+	}
+
+	/** Whether Hole PvP may appear on a nametag. */
+	public boolean isHolePvpTagged() {
+		return holePvpTagged;
+	}
+
+	/** Whether this list may appear on a nametag, independent of its profile switch. */
+	public boolean isTagged(TierList list) {
+		return taggedLists == null || taggedLists.getOrDefault(list, true);
 	}
 
 	/**
-	 * Whether Hole PvP may appear on a nametag. Independent of SubTiers' own
-	 * tag switch: someone can want one on their tags without the other.
+	 * Whether a list has to be looked up: because it is shown on profiles,
+	 * quoted on nametags, or picked for Tier Peek. Each switch stands alone,
+	 * so any one of them is reason enough.
 	 */
-	public boolean isHolePvpTagged() {
-		return isHolePvpShown() && holePvpTagged;
+	public boolean isFetched(TierList list) {
+		if (isEnabled(list) || isTagged(list) || isPeekedWhole(list)) {
+			return true;
+		}
+		if (list == TierList.SUBTIERS && isHolePvpFetched()) {
+			return true;
+		}
+		String prefix = list.name() + ":";
+		for (String key : tierPeekModes) {
+			if (key.startsWith(prefix)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
-	public boolean isTagged(TierList list) {
-		return isEnabled(list)
-				&& (taggedLists == null || taggedLists.getOrDefault(list, true));
+	/** Whether Hole PvP has to be looked up, which rides on SubTiers' fetch. */
+	public boolean isHolePvpFetched() {
+		return holePvp || holePvpTagged || isPeeked(TierList.SUBTIERS, Gamemode.HOLE);
+	}
+
+	/**
+	 * Whether a gamemode may appear on a nametag: its list's switch and its
+	 * own. Stored as the modes switched off, so a mode a list adds later
+	 * starts on.
+	 */
+	public boolean isModeTagged(TierList list, Gamemode mode) {
+		if (mode == Gamemode.HOLE) {
+			return isHolePvpTagged();
+		}
+		return isTagged(list) && !untaggedModes.contains(tierPeekKey(list, mode));
+	}
+
+	/** Whether a gamemode is shown on profiles: its list's switch and its own. */
+	public boolean isModeShown(TierList list, Gamemode mode) {
+		if (mode == Gamemode.HOLE) {
+			return isHolePvpShown();
+		}
+		return isEnabled(list) && !hiddenModes.contains(tierPeekKey(list, mode));
+	}
+
+	/** A gamemode's own tag switch, whatever its list's says. */
+	public boolean modeTagSwitch(TierList list, Gamemode mode) {
+		return !untaggedModes.contains(tierPeekKey(list, mode));
+	}
+
+	/** A gamemode's own profile switch, whatever its list's says. */
+	public boolean modeProfileSwitch(TierList list, Gamemode mode) {
+		return !hiddenModes.contains(tierPeekKey(list, mode));
+	}
+
+	public void setModeTagged(TierList list, Gamemode mode, boolean value) {
+		String key = tierPeekKey(list, mode);
+		untaggedModes.remove(key);
+		if (!value) {
+			untaggedModes.add(key);
+		}
+	}
+
+	public void setModeShown(TierList list, Gamemode mode, boolean value) {
+		String key = tierPeekKey(list, mode);
+		hiddenModes.remove(key);
+		if (!value) {
+			hiddenModes.add(key);
+		}
 	}
 
 	public void setTagged(TierList list, boolean value) {
@@ -914,6 +992,12 @@ public class SpogTiersConfig {
 			tierPeekWorldPosition = TierPeekPosition.ABOVE;
 		}
 		tierPeekWorldDistance = Math.clamp(Math.round(tierPeekWorldDistance * 5.0) / 5.0, 0.0, 4.0);
+		if (untaggedModes == null) {
+			untaggedModes = new ArrayList<>();
+		}
+		if (hiddenModes == null) {
+			hiddenModes = new ArrayList<>();
+		}
 		if (tierPeekLists == null) {
 			tierPeekLists = new ArrayList<>();
 		}
@@ -923,6 +1007,8 @@ public class SpogTiersConfig {
 		tierPeekHudX = Math.clamp(tierPeekHudX, 0.0, 1.0);
 		tierPeekHudY = Math.clamp(tierPeekHudY, 0.0, 1.0);
 		tierPeekHudScale = Math.clamp(tierPeekHudScale, 0.5, 2.0);
+		tierPeekHudOpacity = Math.clamp(tierPeekHudOpacity, 0, 100);
+		tierPeekWorldOpacity = Math.clamp(tierPeekWorldOpacity, 0, 100);
 		if (leftTag == null) {
 			leftTag = new TagSlot(true, TierList.PVPTIERS, null);
 		}
