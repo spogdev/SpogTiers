@@ -454,7 +454,6 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 			int listTop = body.y();
 			drawTierListRow(body, config, list, open);
 			if (open) {
-				int modesTop = body.y();
 				for (TierPeek.Entry entry : modes) {
 					drawModeRow(body, config, entry);
 				}
@@ -462,7 +461,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 				// it finds something in, and a stack of frames around each
 				// would be noise over what is already a filtered view.
 				if (!searching) {
-					drawFold(body, listTop, modesTop, body.y());
+					drawFold(body, listTop, body.y());
 				}
 			}
 		}
@@ -569,10 +568,10 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		body.advance(SporeTheme.ROW_HEIGHT);
 	}
 
-	/** The outline around an unfolded list's own row: the /tiers card border. */
-	private static final int FOLD_BORDER = SporeTheme.CARD_BORDER;
+	/** The outline around an unfolded list's own row: the /tiers card border's colour, brighter. */
+	private static final int FOLD_BORDER = 0xA0465263;
 	/** The outline around its gamemodes, a shade darker, hanging off the first. */
-	private static final int FOLD_INNER_BORDER = 0x70232A33;
+	private static final int FOLD_INNER_BORDER = 0xA0343D4A;
 
 	/**
 	 * Frames an unfolded list: one outline round the list's row, and a
@@ -583,17 +582,19 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	 * on straight sides and the shared edge is drawn once.
 	 *
 	 * @param listY the list row's y
-	 * @param modesY the first gamemode row's y
 	 * @param endY the y after the last gamemode row
 	 */
-	private static void drawFold(Body body, int listY, int modesY, int endY) {
+	private static void drawFold(Body body, int listY, int endY) {
 		var graphics = body.graphics();
-		// The row highlight's own band, so the frame sits just round it.
-		int left = body.x() - 4;
-		int right = body.right() - SporeTheme.CARD_PADDING + 4;
+		// A pixel outside the row highlight's band all round, so the list's
+		// frame closes round its highlight and the line under it is the
+		// highlight's bottom edge.
+		int left = body.x() - 5;
+		int right = body.right() - SporeTheme.CARD_PADDING + 5;
 		int top = listY - 6;
-		int middle = modesY - 6;
-		int bottom = endY - 6;
+		int middle = listY + SporeTheme.SWITCH_H + 2;
+		// Likewise round the last gamemode's highlight.
+		int bottom = endY - SporeTheme.ROW_HEIGHT + SporeTheme.SWITCH_H + 2;
 		int radius = SporeTheme.PANEL_RADIUS;
 
 		graphics.enableScissor(left, top, right, middle);
