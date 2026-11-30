@@ -250,7 +250,7 @@ public class SpogTiersConfig {
 	public TierPeekBackground tierPeekWorldBackground = TierPeekBackground.SPOGTIERS;
 
 	/** Whether Tier Peek's rows in the world name their gamemode. */
-	public boolean tierPeekWorldNames = false;
+	public boolean tierPeekWorldNames = true;
 
 	/** Which side of a player Tier Peek's rows in the world sit on. */
 	public TierPeekPosition tierPeekWorldPosition = TierPeekPosition.ABOVE;
@@ -258,9 +258,9 @@ public class SpogTiersConfig {
 	/**
 	 * How far Tier Peek's rows in the world sit from the player, in blocks:
 	 * above the head, or out from the side of the body. 0 to 4, in steps of
-	 * 0.2. Clear of the nameplate by default when above.
+	 * 0.2.
 	 */
-	public double tierPeekWorldDistance = 1.0;
+	public double tierPeekWorldDistance = 0.4;
 
 	/**
 	 * The tiers Tier Peek shows, each as {@link #tierPeekKey}.
