@@ -76,6 +76,9 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 			screen.expandForTest(dev.spog.tiers.data.TierList.PVPTIERS);
 			screen.openTabForTest(ConfigScreen.Tab.TIER_LISTS);
 		});
+		// On the unfolded list's own row, so its frame is seen round the
+		// highlight.
+		context.getInput().setCursorPos(300, 179);
 		context.waitTicks(5);
 		context.takeScreenshot("spogtiers-tiers-expanded");
 		context.runOnClient(client -> screen.searchForTest("npot"));
