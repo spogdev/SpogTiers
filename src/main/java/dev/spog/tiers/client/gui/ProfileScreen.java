@@ -2618,7 +2618,7 @@ public class ProfileScreen extends Screen {
 	}
 
 	/**
-	 * Closes on a second press of the Quick Tiers key.
+	 * Closes on a second press of the Player Tiers key.
 	 *
 	 * <p>Vanilla only feeds key presses to KeyMapping while no screen is open,
 	 * so the binding's own tick handler can never see this one -- the screen

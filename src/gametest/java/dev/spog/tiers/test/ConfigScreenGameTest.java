@@ -49,6 +49,24 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 			context.takeScreenshot("spogtiers-" + tab.name().toLowerCase(Locale.ROOT));
 		}
 
+		// Tier Peek with a few tiers on, under each display, so both sets of
+		// per-display settings and the switches in both states are seen.
+		context.runOnClient(client -> {
+			var config = dev.spog.tiers.SpogTiersClient.config();
+			config.setPeeked(dev.spog.tiers.data.TierList.MCTIERS,
+					dev.spog.tiers.data.Gamemode.SWORD, true);
+			config.setPeeked(dev.spog.tiers.data.TierList.SUBTIERS,
+					dev.spog.tiers.data.Gamemode.HOLE, true);
+			config.tierPeekDisplay = dev.spog.tiers.config.SpogTiersConfig.TierPeekDisplay.IN_WORLD;
+			screen.openTabForTest(ConfigScreen.Tab.TIER_PEEK);
+		});
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-tier-peek-in-world");
+		context.runOnClient(client -> dev.spog.tiers.SpogTiersClient.config().tierPeekDisplay =
+				dev.spog.tiers.config.SpogTiersConfig.TierPeekDisplay.HUD);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-tier-peek-hud");
+
 		// The pointer in the empty middle of the Tier Colors row and of a
 		// tierlist row, so the screenshots show the whole row lighting up.
 		context.runOnClient(client -> screen.openTabForTest(ConfigScreen.Tab.TIER_LISTS));

@@ -1,6 +1,7 @@
 package dev.spog.tiers.mixin;
 
 import dev.spog.tiers.SpogTiersClient;
+import dev.spog.tiers.client.TierPeek;
 import dev.spog.tiers.util.AboveLabel;
 import dev.spog.tiers.util.NameShift;
 import dev.spog.tiers.util.RowPadding;
@@ -30,6 +31,11 @@ public class EntityRendererMixin {
 		if (SpogTiersClient.config() == null || !(entity instanceof Player player)) {
 			return;
 		}
+		// Tier Peek's rows go up whether or not tags are on: holding its key is
+		// asking for them. Cleared whenever the key is up, since a render state
+		// is reused from frame to frame.
+		AboveLabel.setPeek(state, state.nameTag != null && TierPeek.showsInWorld()
+				? TierPeek.worldRows(player.getUUID()) : null);
 
 		if (!SpogTiersClient.config().showNametags || state.nameTag == null) {
 			return;
