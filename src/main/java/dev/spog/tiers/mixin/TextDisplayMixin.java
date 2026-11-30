@@ -1,6 +1,7 @@
 package dev.spog.tiers.mixin;
 
 import dev.spog.tiers.SpogTiersClient;
+import dev.spog.tiers.client.TierPeek;
 import dev.spog.tiers.util.DisplayAbove;
 import dev.spog.tiers.util.TagRenderer;
 import net.minecraft.client.renderer.entity.DisplayRenderer;
@@ -12,6 +13,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.UUID;
 
 /**
  * Tags nametags that a server draws with a text display rather than the
@@ -52,6 +55,15 @@ public abstract class TextDisplayMixin {
 			at = @At("TAIL"))
 	private void spogtiers$tagTextDisplay(Display.TextDisplay display,
 			TextDisplayEntityRenderState state, float partialTick, CallbackInfo ci) {
+		// Tier Peek first, and whether or not tags are on: holding its key is
+		// asking for its rows. Cleared whenever the key is up, since a render
+		// state is reused from frame to frame. Found from the display's own
+		// text, before tagging changes it.
+		Display.TextDisplay.TextRenderState original = state.textRenderState;
+		UUID peeked = original != null && original.text() != null && TierPeek.showsInWorld()
+				? TagRenderer.displayPlayer(original.text()) : null;
+		DisplayAbove.setPeek(state, peeked == null ? null : TierPeek.worldRows(peeked));
+
 		if (SpogTiersClient.config() == null
 				|| !SpogTiersClient.config().showNametags
 				|| !SpogTiersClient.config().tagDisplays) {
