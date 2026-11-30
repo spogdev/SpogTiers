@@ -363,7 +363,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 				body.highlightRow();
 			}
 			body.graphics().blit(RenderPipelines.GUI_TEXTURED, logoOf(list),
-					body.x(), rowY - 4, 0.0f, 0.0f,
+					body.x(), rowY - 3, 0.0f, 0.0f,
 					LOGO_SIZE, LOGO_SIZE, 64, 64, 64, 64);
 			body.graphics().text(body.font(), Component.literal(list.displayName()),
 					body.x() + LOGO_SIZE + 6, rowY,
@@ -405,7 +405,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		}
 		body.graphics().blit(RenderPipelines.GUI_TEXTURED,
 				modeIcon(TierList.SUBTIERS, Gamemode.HOLE),
-				body.x(), rowY - 4, 0.0f, 0.0f,
+				body.x(), rowY - 3, 0.0f, 0.0f,
 				LOGO_SIZE, LOGO_SIZE, 64, 64, 64, 64);
 		body.graphics().text(body.font(), Component.literal(Gamemode.HOLE.displayName()),
 				body.x() + LOGO_SIZE + 6, rowY,
