@@ -81,11 +81,35 @@ public final class TierPeek {
 		return config.isEnabled(entry.list());
 	}
 
+	/**
+	 * Whether an entry is switched on: by its own switch, or by its whole
+	 * list's. Hole PvP has only its own.
+	 */
+	public static boolean peeked(SpogTiersConfig config, Entry entry) {
+		return entry.mode() != Gamemode.HOLE && config.isPeekedWhole(entry.list())
+				|| config.isPeeked(entry.list(), entry.mode());
+	}
+
+	/** Whether a search finds an entry, by list, gamemode or alias. */
+	public static boolean matches(Entry entry, String query) {
+		StringBuilder text = new StringBuilder(entry.title());
+		for (String alias : entry.mode().aliases()) {
+			text.append(' ').append(alias);
+		}
+		String haystack = text.toString().toLowerCase(java.util.Locale.ROOT);
+		for (String word : query.toLowerCase(java.util.Locale.ROOT).trim().split("\\s+")) {
+			if (!word.isEmpty() && !haystack.contains(word)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** The entries switched on, in the settings' order. */
 	public static List<Entry> selected(SpogTiersConfig config) {
 		List<Entry> out = new ArrayList<>();
 		for (Entry entry : all()) {
-			if (config.isPeeked(entry.list(), entry.mode()) && available(config, entry)) {
+			if (peeked(config, entry) && available(config, entry)) {
 				out.add(entry);
 			}
 		}
@@ -216,7 +240,7 @@ public final class TierPeek {
 		List<Line> lines = new ArrayList<>();
 		if (entries.isEmpty()) {
 			lines.add(Line.text("No gamemodes selected", SporeTheme.TITLE_COLOR));
-			lines.add(Line.text("Configure in Config -> Tier Peek", SporeTheme.MUTED_COLOR));
+			lines.add(Line.text("Configure in Config -> Tiers", SporeTheme.MUTED_COLOR));
 		} else if (hud) {
 			Player target = lookedAt(client);
 			if (target == null) {
