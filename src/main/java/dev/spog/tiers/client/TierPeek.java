@@ -118,7 +118,7 @@ public final class TierPeek {
 	 * none.
 	 *
 	 * <p>The same players the HUD would answer for: not yourself, nobody you
-	 * cannot see, and nobody missing from the tab list, which is how servers'
+	 * cannot see or have no line of sight to, and nobody missing from the tab list, which is how servers'
 	 * NPCs are told apart from people. Only the tiers they hold: a row per
 	 * unranked mode would stack a column of dashes over everyone.
 	 */
@@ -131,7 +131,10 @@ public final class TierPeek {
 		if (player == self || player.isSpectator() || player.isInvisibleTo(self)
 				|| client.getConnection() == null
 				|| client.getConnection().getPlayerInfo(player.getUUID()) == null
-				|| player.distanceToSqr(self) > RANGE * RANGE) {
+				|| player.distanceToSqr(self) > RANGE * RANGE
+				// Only someone you can actually see: a card through a wall
+				// gives away where they are.
+				|| !self.hasLineOfSight(player)) {
 			return null;
 		}
 		SpogTiersConfig config = SpogTiersClient.config();
