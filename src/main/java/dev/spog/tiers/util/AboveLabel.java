@@ -1,5 +1,6 @@
 package dev.spog.tiers.util;
 
+import dev.spog.tiers.client.TierPeek;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.network.chat.Component;
 
@@ -23,8 +24,8 @@ import java.util.WeakHashMap;
 public final class AboveLabel {
 	private static final Map<EntityRenderState, Component> ABOVE = new WeakHashMap<>();
 	private static final Map<EntityRenderState, Component> BELOW = new WeakHashMap<>();
-	/** Tier Peek's rows, top first, stacked over everything else. */
-	private static final Map<EntityRenderState, List<Component>> PEEK = new WeakHashMap<>();
+	/** Tier Peek's rows for a player, top first, drawn as a card of their own. */
+	private static final Map<EntityRenderState, List<TierPeek.WorldRow>> PEEK = new WeakHashMap<>();
 
 	private AboveLabel() {
 	}
@@ -46,7 +47,7 @@ public final class AboveLabel {
 		return BELOW.get(state);
 	}
 
-	public static void setPeek(EntityRenderState state, List<Component> rows) {
+	public static void setPeek(EntityRenderState state, List<TierPeek.WorldRow> rows) {
 		if (rows == null) {
 			PEEK.remove(state);
 		} else {
@@ -54,7 +55,7 @@ public final class AboveLabel {
 		}
 	}
 
-	public static List<Component> getPeek(EntityRenderState state) {
+	public static List<TierPeek.WorldRow> getPeek(EntityRenderState state) {
 		return PEEK.get(state);
 	}
 

@@ -518,11 +518,6 @@ public final class TagRenderer {
 		return tagged == text ? null : tagged;
 	}
 
-	/** Whose nametag a text display is, by the same match tags use, or null. */
-	public static UUID displayPlayer(Component text) {
-		return displayOwner(text);
-	}
-
 	/**
 	 * Whose nametag a text display is, or null if it is not one.
 	 *

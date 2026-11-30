@@ -1,7 +1,6 @@
 package dev.spog.tiers.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.spog.spore.ui.theme.SporeTheme;
 import dev.spog.tiers.SpogTiersClient;
 import dev.spog.tiers.compat.NametagTweaks;
 import dev.spog.tiers.util.DisplayAbove;
@@ -17,8 +16,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import java.util.List;
 
 /**
  * Draws the above-name tag over a text-display nametag, as its own strip.
@@ -48,38 +45,20 @@ public abstract class TextDisplayAboveMixin {
 			at = @At("TAIL"))
 	private void spogtiers$submitAbove(TextDisplayEntityRenderState state, PoseStack poseStack,
 			SubmitNodeCollector collector, int light, float partialTick, CallbackInfo ci) {
-		if (SpogTiersClient.config() == null) {
+		if (SpogTiersClient.config() == null || !SpogTiersClient.config().tagDisplays) {
 			return;
 		}
-		Component above = SpogTiersClient.config().tagDisplays ? DisplayAbove.get(state) : null;
-		List<Component> peek = DisplayAbove.getPeek(state);
+		Component above = DisplayAbove.get(state);
 		Display.TextDisplay.TextRenderState text = state.textRenderState;
-		if ((above == null && peek == null) || text == null || state.cachedInfo == null) {
+		if (above == null || text == null || state.cachedInfo == null) {
 			return;
 		}
-		// The y the topmost strip starts at: the display's own top, or the
-		// tag strip's when there is one.
-		float top = above == null ? 0.0f : submitAbove(state, poseStack, collector, light,
-				partialTick, above, text);
-		if (peek != null) {
-			submitPeek(state, poseStack, collector, light, partialTick, peek, text, top);
-		}
-	}
-
-	/**
-	 * The tag strip over the display.
-	 *
-	 * @return the y its top edge sits at, for anything stacked above it
-	 */
-	private float submitAbove(TextDisplayEntityRenderState state, PoseStack poseStack,
-			SubmitNodeCollector collector, int light, float partialTick, Component above,
-			Display.TextDisplay.TextRenderState text) {
 
 		// Laid out with the display's own splitter, so the tag wraps and
 		// measures exactly as its text would.
 		Display.TextDisplay.CachedInfo info = splitLines(above, text.lineWidth());
 		if (info.lines().isEmpty()) {
-			return 0.0f;
+			return;
 		}
 
 		byte flags = text.flags();
@@ -145,61 +124,6 @@ public abstract class TextDisplayAboveMixin {
 					seeThrough ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL,
 					0, opacity << 24 | 0xFFFFFF, light, 0);
 			line++;
-		}
-		poseStack.popPose();
-		return -(ourHeight + 1);
-	}
-
-	/**
-	 * Tier Peek's rows, as one strip stacked over whatever is already on top.
-	 *
-	 * <p>Centred over the display, padded to the widest row, and on whichever
-	 * backdrop the setting picks: SporeUI's HUD colour, none, or the
-	 * display's own.
-	 *
-	 * @param top the y of the topmost strip already drawn
-	 */
-	private void submitPeek(TextDisplayEntityRenderState state, PoseStack poseStack,
-			SubmitNodeCollector collector, int light, float partialTick, List<Component> rows,
-			Display.TextDisplay.TextRenderState text, float top) {
-		Font font = Minecraft.getInstance().font;
-		byte flags = text.flags();
-		boolean seeThrough = (flags & Display.TextDisplay.FLAG_SEE_THROUGH) != 0;
-		boolean defaultBackground = (flags & Display.TextDisplay.FLAG_USE_DEFAULT_BACKGROUND) != 0;
-		int displayBackground = defaultBackground
-				? (int) (Minecraft.getInstance().gameRenderer.gameRenderState()
-						.optionsRenderState.getBackgroundOpacity(0.25f) * 255.0f) << 24
-				: text.backgroundColor().get(partialTick);
-		int background = switch (SpogTiersClient.config().tierPeekWorldBackground) {
-			case SPOGTIERS -> SporeTheme.HUD_FILL;
-			case OFF -> 0;
-			case MATCH_NAMETAG -> displayBackground;
-		};
-		int opacity = text.textOpacity().get(partialTick);
-
-		int width = 0;
-		for (Component row : rows) {
-			width = Math.max(width, font.width(row));
-		}
-		int height = rows.size() * LINE_HEIGHT - 1;
-		Font.DisplayMode mode = seeThrough ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL;
-
-		poseStack.pushPose();
-		poseStack.last().pose().translate(
-				(state.cachedInfo.width() - width) / 2.0f,
-				top - (height + 1),
-				0.0f);
-		if ((background & 0xFC000000) != 0) {
-			collector.submitTextBackground(poseStack, -1.0f, -1.0f, width, height,
-					background, mode, light);
-		}
-		var ordered = collector.order(background != 0 ? 1 : 0);
-		boolean shadow = NametagTweaks.textShadow((flags & Display.TextDisplay.FLAG_SHADOW) != 0);
-		for (int i = 0; i < rows.size(); i++) {
-			Component row = rows.get(i);
-			ordered.submitText(poseStack, (width - font.width(row)) / 2.0f, i * LINE_HEIGHT,
-					row.getVisualOrderText(), shadow, mode,
-					0, opacity << 24 | 0xFFFFFF, light, 0);
 		}
 		poseStack.popPose();
 	}

@@ -14,12 +14,15 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -104,26 +107,56 @@ public final class TierPeek {
 	}
 
 	/**
-	 * The rows above one player's head, top first, or null for none.
-	 *
-	 * <p>Only the tiers they hold: a row per unranked mode would stack a
-	 * column of dashes over everyone.
+	 * One row of the in-world display: the gamemode's icon, its name when
+	 * names are on, and the tier held there. Icon and name may be null.
 	 */
-	public static List<Component> worldRows(UUID uuid) {
+	public record WorldRow(Component icon, Component name, Component tier) {
+	}
+
+	/**
+	 * The rows to show beside a player in the world, top first, or null for
+	 * none.
+	 *
+	 * <p>The same players the HUD would answer for: not yourself, nobody you
+	 * cannot see, and nobody missing from the tab list, which is how servers'
+	 * NPCs are told apart from people. Only the tiers they hold: a row per
+	 * unranked mode would stack a column of dashes over everyone.
+	 */
+	public static List<WorldRow> worldRows(Player player) {
+		if (!showsInWorld()) {
+			return null;
+		}
+		Minecraft client = Minecraft.getInstance();
+		LocalPlayer self = client.player;
+		if (player == self || player.isSpectator() || player.isInvisibleTo(self)
+				|| client.getConnection() == null
+				|| client.getConnection().getPlayerInfo(player.getUUID()) == null
+				|| player.distanceToSqr(self) > RANGE * RANGE) {
+			return null;
+		}
 		SpogTiersConfig config = SpogTiersClient.config();
-		List<Component> rows = new ArrayList<>();
-		for (Entry entry : selected(config)) {
+		List<Entry> entries = selected(config);
+		UUID uuid = player.getUUID();
+		SpogTiersClient.service().request(uuid);
+		List<WorldRow> rows = new ArrayList<>();
+		for (Entry entry : entries) {
 			Tier tier = tierOf(uuid, entry);
 			if (tier == null) {
 				continue;
 			}
-			MutableComponent row = Component.empty();
-			Component icon = TagRenderer.iconFor(entry.list(), entry.mode());
-			if (icon != null) {
-				row.append(icon).append(" ");
+			Component name = null;
+			if (config.tierPeekWorldNames) {
+				// The mode alone reads best, but two lists ranking the same
+				// mode would give two rows of the same name, so those keep
+				// their list's name in front.
+				boolean shared = false;
+				for (Entry other : entries) {
+					shared |= other != entry && other.mode() == entry.mode();
+				}
+				name = Component.literal(shared ? entry.title() : entry.mode().displayName());
 			}
-			row.append(TagRenderer.tierText(tier));
-			rows.add(row);
+			rows.add(new WorldRow(TagRenderer.iconFor(entry.list(), entry.mode()), name,
+					TagRenderer.tierText(tier)));
 		}
 		return rows.isEmpty() ? null : rows;
 	}
@@ -138,8 +171,27 @@ public final class TierPeek {
 		return tier != null && tier.isRanked() ? tier : null;
 	}
 
-	/** One line of the HUD: what it names, and the tier beside it. */
-	private record Line(Component label, Component tier, int labelColor) {
+	/** How much bigger than text the HUD draws a gamemode's icon. */
+	private static final float ICON_SCALE = 1.5f;
+	/** The icon's size once scaled: the glyphs are eight pixels tall. */
+	private static final int ICON_SIZE = Math.round(8 * ICON_SCALE);
+	/** The gap between an icon and the name beside it. */
+	private static final int ICON_GAP = 3;
+	/** The pitch of a row carrying an icon, which is taller than text. */
+	private static final int ICON_ROW_HEIGHT = ICON_SIZE + 2;
+
+	/**
+	 * One line of the HUD: its icon, what it names, and the tier beside it.
+	 * Icon and tier are null on a line of plain text.
+	 */
+	private record Line(Component icon, Component label, Component tier, int labelColor) {
+		static Line text(String text, int color) {
+			return new Line(null, Component.literal(text), null, color);
+		}
+
+		int height(Font font) {
+			return icon != null ? ICON_ROW_HEIGHT : ROW_HEIGHT;
+		}
 	}
 
 	/**
@@ -160,36 +212,88 @@ public final class TierPeek {
 
 		List<Line> lines = new ArrayList<>();
 		if (entries.isEmpty()) {
-			lines.add(new Line(Component.literal("No gamemodes selected"), null,
-					SporeTheme.TITLE_COLOR));
-			lines.add(new Line(Component.literal("Configure in Config -> Tier Peek"), null,
-					SporeTheme.MUTED_COLOR));
+			lines.add(Line.text("No gamemodes selected", SporeTheme.TITLE_COLOR));
+			lines.add(Line.text("Configure in Config -> Tier Peek", SporeTheme.MUTED_COLOR));
 		} else if (hud) {
-			Player target = QuickTiers.findTarget(client.player);
+			Player target = lookedAt(client);
 			if (target == null) {
 				return;
 			}
 			UUID uuid = target.getUUID();
 			SpogTiersClient.service().request(uuid);
-			lines.add(new Line(Component.literal(target.getGameProfile().name()), null,
-					SporeTheme.TITLE_COLOR));
+			lines.add(Line.text(target.getGameProfile().name(), SporeTheme.TITLE_COLOR));
+			// Only the tiers they hold: a row per unranked mode is a column of
+			// dashes that buries the few that matter.
 			for (Entry entry : entries) {
-				MutableComponent label = Component.empty();
-				Component icon = TagRenderer.iconFor(entry.list(), entry.mode());
-				if (icon != null) {
-					label.append(icon).append(" ");
-				}
-				label.append(entry.title());
 				Tier tier = tierOf(uuid, entry);
-				lines.add(new Line(label,
-						tier != null ? TagRenderer.tierText(tier) : Component.literal("-"),
+				if (tier == null) {
+					continue;
+				}
+				lines.add(new Line(TagRenderer.iconFor(entry.list(), entry.mode()),
+						Component.literal(entry.title()), TagRenderer.tierText(tier),
 						SporeTheme.LABEL_COLOR));
+			}
+			if (lines.size() == 1) {
+				lines.add(Line.text("Unranked", SporeTheme.MUTED_COLOR));
 			}
 		} else {
 			return;
 		}
 
 		draw(graphics, client.font, lines, config, hud);
+	}
+
+	/** How far to look for a player, in blocks. */
+	private static final double RANGE = 64.0;
+	/**
+	 * How far past a player's hitbox the crosshair may land and still count,
+	 * in blocks: enough to forgive a shaky aim, not enough to pick someone
+	 * who is merely in the general direction.
+	 */
+	private static final double AIM_SLACK = 0.3;
+
+	/**
+	 * The player under the crosshair, or null.
+	 *
+	 * <p>Stricter than Player Tiers, which takes anyone within twenty degrees:
+	 * the HUD shows while the key is held, so a loose cone put up a card for
+	 * someone off to the side while the crosshair was on nothing. The ray has
+	 * to cross the player's hitbox, and the nearest one crossed wins.
+	 *
+	 * <p>Only players in the tab list count. Servers stand fake players about
+	 * as NPCs, often out of sight inside walls or floors, and those are never
+	 * listed.
+	 */
+	private static Player lookedAt(Minecraft client) {
+		LocalPlayer self = client.player;
+		if (self == null || client.getConnection() == null) {
+			return null;
+		}
+		Vec3 eye = self.getEyePosition();
+		Vec3 end = eye.add(self.getViewVector(1.0f).scale(RANGE));
+
+		Player best = null;
+		double bestDistance = Double.MAX_VALUE;
+		for (Player candidate : self.level().players()) {
+			if (candidate == self || candidate.isSpectator() || candidate.isInvisibleTo(self)) {
+				continue;
+			}
+			if (client.getConnection().getPlayerInfo(candidate.getUUID()) == null) {
+				continue;
+			}
+			AABB box = candidate.getBoundingBox().inflate(AIM_SLACK);
+			Optional<Vec3> hit = box.clip(eye, end);
+			if (hit.isEmpty()) {
+				continue;
+			}
+			double distance = eye.distanceToSqr(hit.get());
+			if (distance >= bestDistance || !self.hasLineOfSight(candidate)) {
+				continue;
+			}
+			best = candidate;
+			bestDistance = distance;
+		}
+		return best;
 	}
 
 	/**
@@ -200,19 +304,35 @@ public final class TierPeek {
 	 * block is drawn under its own scale. Away from the HUD, the empty state
 	 * sits centred just above the crosshair, where the rows would have been
 	 * looked for.
+	 *
+	 * <p>Icons are drawn larger than the text, in a column of their own, so
+	 * the names beside them line up.
 	 */
 	private static void draw(GuiGraphicsExtractor graphics, Font font, List<Line> lines,
 			SpogTiersConfig config, boolean hud) {
+		boolean anyIcon = false;
+		for (Line line : lines) {
+			anyIcon |= line.icon() != null;
+		}
+		int iconColumn = anyIcon ? ICON_SIZE + ICON_GAP : 0;
+
 		int labelWidth = 0;
 		int tierWidth = 0;
+		int contentHeight = 0;
 		for (Line line : lines) {
-			labelWidth = Math.max(labelWidth, font.width(line.label()));
+			// A plain line starts at the left edge, under the icons: it is a
+			// heading or a note, not a row of the table.
+			int indent = line.icon() != null ? iconColumn : 0;
+			labelWidth = Math.max(labelWidth, indent + font.width(line.label()));
 			if (line.tier() != null) {
 				tierWidth = Math.max(tierWidth, font.width(line.tier()));
 			}
+			contentHeight += line.height(font);
 		}
+		// The last line's leading is not part of the block.
+		contentHeight -= lines.getLast().height(font) - Math.max(
+				lines.getLast().icon() != null ? ICON_SIZE : 0, font.lineHeight);
 		int contentWidth = labelWidth + (tierWidth > 0 ? TIER_GAP + tierWidth : 0);
-		int contentHeight = lines.size() * ROW_HEIGHT - (ROW_HEIGHT - font.lineHeight);
 
 		boolean background = !hud || config.tierPeekHudBackground;
 		int padding = background ? SporeTheme.HUD_PADDING : 0;
@@ -243,14 +363,26 @@ public final class TierPeek {
 		}
 		// A shadow only without a panel, where the text sits on the world.
 		boolean shadow = !background;
-		for (int i = 0; i < lines.size(); i++) {
-			Line line = lines.get(i);
-			int y = padding + i * ROW_HEIGHT;
-			graphics.text(font, line.label(), padding, y, line.labelColor(), shadow);
+		int y = padding;
+		for (Line line : lines) {
+			int rowHeight = line.height(font);
+			// Text centred on the row, so it sits level with the larger icon.
+			int textY = line.icon() != null ? y + (ICON_SIZE - font.lineHeight) / 2 + 1 : y;
+			int x = padding;
+			if (line.icon() != null) {
+				pose.pushMatrix();
+				pose.translate(x, y);
+				pose.scale(ICON_SCALE, ICON_SCALE);
+				graphics.text(font, line.icon(), 0, 0, 0xFFFFFFFF, shadow);
+				pose.popMatrix();
+				x += iconColumn;
+			}
+			graphics.text(font, line.label(), x, textY, line.labelColor(), shadow);
 			if (line.tier() != null) {
 				graphics.text(font, line.tier(), padding + contentWidth - font.width(line.tier()),
-						y, SporeTheme.MUTED_COLOR, shadow);
+						textY, SporeTheme.MUTED_COLOR, shadow);
 			}
+			y += rowHeight;
 		}
 		pose.popMatrix();
 	}
