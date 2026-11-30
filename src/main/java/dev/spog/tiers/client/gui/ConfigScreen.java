@@ -301,8 +301,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		tabSecondary.setEnumEntries(SpogTiersConfig.TabSort.values(),
 				SpogTiersConfig.TabSort::title);
 		body.dropdown("Secondary Sort", tabSecondary, config.tabSecondarySort,
-				"The tie-breaker: what orders players the primary sort ranks "
-						+ "equally, such as two players on the same tier");
+				"Fallback sorting tiebreaker");
 
 		body.toggle("Sort Spectators", config.tabSortSpectators,
 				"Sort spectators with everyone else, rather than leaving them "
