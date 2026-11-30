@@ -14,6 +14,7 @@
 		"ClientCommandsMixin",
 		"ChatComponentMixin",
 		"OptionsMixin",
+		"HudMixin",
 		"OptionsAccessor"
 	],
 	"injectors": {

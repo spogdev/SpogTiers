@@ -36,7 +36,7 @@ public final class QuickTiers {
 	 * <p>Under vanilla's Miscellaneous the binding is easy to miss among the
 	 * game's own entries; its label comes from {@code key.category.spogtiers.main}.
 	 */
-	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
+	static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
 			Identifier.fromNamespaceAndPath(SpogTiers.MOD_ID, "main"));
 
 	private static final KeyMapping BINDING = new KeyMapping(
@@ -84,7 +84,7 @@ public final class QuickTiers {
 	 * <p>Picks by angle rather than by distance, so a distant player you are
 	 * looking straight at beats one standing beside you.
 	 */
-	private static Player findTarget(LocalPlayer self) {
+	public static Player findTarget(LocalPlayer self) {
 		Vec3 eye = self.getEyePosition();
 		Vec3 look = self.getViewVector(1.0f).normalize();
 
