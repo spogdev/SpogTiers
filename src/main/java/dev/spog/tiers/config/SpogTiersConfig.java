@@ -438,6 +438,15 @@ public class SpogTiersConfig {
 	/** Hole PvP on nametags, where a tag element asks for it by name. */
 	public boolean holePvpTagged = true;
 
+	/**
+	 * Which layout of the Tiers tab's switches this file was written under.
+	 * 0 is the old table, where a list's Profile switch also turned its
+	 * Tiertagger switch off and SubTiers' took Hole PvP with it; 1 is the
+	 * table where every switch stands alone. Missing from files older than
+	 * that, which Gson leaves at 0.
+	 */
+	public int tiersTabVersion = 0;
+
 	/** Gamemodes kept off nametags, as {@link #tierPeekKey}. */
 	public List<String> untaggedModes = new ArrayList<>();
 
@@ -877,6 +886,43 @@ public class SpogTiersConfig {
 		return fresh;
 	}
 
+	/**
+	 * Carries the old Tiers tab's settings over to the new one, so that what
+	 * someone saw stays what they see.
+	 *
+	 * <p>The old switches leaned on each other: a list with Profile off was
+	 * never tagged or peeked whatever its other switches said, and Hole PvP
+	 * went with SubTiers. The new ones stand alone, so the stored flags are
+	 * rewritten to what they used to mean in effect -- otherwise a list kept
+	 * off profiles would start turning up on nametags.
+	 */
+	private void importOldTiersTab() {
+		if (enabledLists != null && taggedLists != null) {
+			for (TierList list : TierList.values()) {
+				if (!enabledLists.getOrDefault(list, true)) {
+					taggedLists.put(list, false);
+				}
+			}
+		}
+		boolean subTiers = enabledLists == null || enabledLists.getOrDefault(TierList.SUBTIERS, true);
+		holePvp = subTiers && holePvp;
+		holePvpTagged = holePvp && holePvpTagged;
+		if (tierPeekModes != null) {
+			tierPeekModes.removeIf(key -> {
+				int colon = key.indexOf(':');
+				if (colon < 0) {
+					return false;
+				}
+				String list = key.substring(0, colon);
+				if (key.equals(tierPeekKey(TierList.SUBTIERS, Gamemode.HOLE))) {
+					return !holePvp;
+				}
+				return enabledLists != null && enabledLists.entrySet().stream()
+						.anyMatch(e -> e.getKey().name().equals(list) && !e.getValue());
+			});
+		}
+	}
+
 	/** Fills in anything an older config file predates. */
 	/** One tier element carrying an old slot's list and gamemode. */
 	private static TagLayout.Element tierElement(TagLayout.Row row, TagSlot slot) {
@@ -903,6 +949,10 @@ public class SpogTiersConfig {
 	 * name element, possibly naming a list this build does not have.
 	 */
 	void normalise() {
+		if (tiersTabVersion < 1) {
+			importOldTiersTab();
+			tiersTabVersion = 1;
+		}
 		if (enabledLists == null) {
 			enabledLists = defaultLists();
 		} else {
