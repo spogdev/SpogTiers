@@ -1,6 +1,7 @@
 package dev.spog.tiers.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.spog.spore.ui.theme.SporeTheme;
 import dev.spog.tiers.SpogTiersClient;
 import dev.spog.tiers.compat.NametagTweaks;
@@ -10,6 +11,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.LightCoordsUtil;
@@ -107,12 +109,12 @@ public final class TierPeekWorld {
 		poseStack.pushPose();
 		if (position == SpogTiersConfig.TierPeekPosition.ABOVE) {
 			poseStack.translate(0.0f, state.boundingBoxHeight + distance, 0.0f);
-			poseStack.rotate(camera.orientation);
+			poseStack.mulPose(camera.orientation);
 		} else {
 			// Level with the eyes, then out to the side as the camera sees it,
 			// so left and right stay left and right from any angle.
 			poseStack.translate(0.0f, state.eyeHeight, 0.0f);
-			poseStack.rotate(camera.orientation);
+			poseStack.mulPose(camera.orientation);
 			float side = state.boundingBoxWidth / 2.0f + distance;
 			poseStack.translate(position == SpogTiersConfig.TierPeekPosition.LEFT ? -side : side,
 					0.0f, 0.0f);
@@ -132,7 +134,7 @@ public final class TierPeekWorld {
 						.optionsRenderState.getBackgroundOpacity(0.25f) * 255.0f) << 24;
 				int color = NametagTweaks.background(vanilla, seeThrough);
 				if ((color & 0xFC000000) != 0) {
-					collector.submitTextBackground(poseStack, 0.0f, 0.0f, width, height, color,
+					textBackground(collector, poseStack, 0.0f, 0.0f, width, height, color,
 							backgroundMode, light);
 				}
 			}
@@ -205,18 +207,41 @@ public final class TierPeekWorld {
 			}
 			if (edge) {
 				// The top and bottom rows are border from end to end.
-				collector.submitTextBackground(poseStack, inset, start, width - inset, end,
+				textBackground(collector, poseStack, inset, start, width - inset, end,
 						edgeColor, mode, light);
 			} else {
-				collector.submitTextBackground(poseStack, inset, start, inset + 1, end,
+				textBackground(collector, poseStack, inset, start, inset + 1, end,
 						edgeColor, mode, light);
-				collector.submitTextBackground(poseStack, inset + 1, start, width - inset - 1, end,
+				textBackground(collector, poseStack, inset + 1, start, width - inset - 1, end,
 						fill, mode, light);
-				collector.submitTextBackground(poseStack, width - inset - 1, start, width - inset, end,
+				textBackground(collector, poseStack, width - inset - 1, start, width - inset, end,
 						edgeColor, mode, light);
 			}
 			start = end;
 		}
+	}
+
+	/**
+	 * A backdrop rectangle in the text backdrop's own render type.
+	 *
+	 * <p>This version has no text-background submit, so the quad is drawn as
+	 * custom geometry, the way the text-display rows draw theirs. The vertex
+	 * order is theirs too: wound the other way it is back-face culled.
+	 */
+	private static void textBackground(SubmitNodeCollector collector, PoseStack poseStack,
+			float x0, float y0, float x1, float y1, int colour, Font.DisplayMode mode, int light) {
+		collector.submitCustomGeometry(poseStack,
+				mode == Font.DisplayMode.SEE_THROUGH
+						? RenderTypes.textBackgroundSeeThrough() : RenderTypes.textBackground(),
+				(matrix, buffer) -> quad(matrix, buffer, x0, y0, x1, y1, colour, light));
+	}
+
+	private static void quad(PoseStack.Pose matrix, VertexConsumer consumer, float x0, float y0,
+			float x1, float y1, int colour, int light) {
+		consumer.addVertex(matrix, x0, y0, 0.0f).setColor(colour).setLight(light);
+		consumer.addVertex(matrix, x0, y1, 0.0f).setColor(colour).setLight(light);
+		consumer.addVertex(matrix, x1, y1, 0.0f).setColor(colour).setLight(light);
+		consumer.addVertex(matrix, x1, y0, 0.0f).setColor(colour).setLight(light);
 	}
 
 	/** How far a row of the panel steps in from each side: SporeUI's corner. */
