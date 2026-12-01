@@ -5,8 +5,6 @@ import dev.spog.spore.ui.theme.SporeTheme;
 
 import dev.spog.tiers.SpogTiersClient;
 import dev.spog.tiers.client.ClientCommands;
-import dev.spog.tiers.client.GlyphIcons;
-import dev.spog.tiers.client.ModeIcons;
 import dev.spog.tiers.config.LayoutCode;
 import dev.spog.tiers.config.SpogTiersConfig;
 import dev.spog.tiers.config.TagLayout;
@@ -170,6 +168,11 @@ public final class TagEditor {
 	 * as broken rather than as cut short.
 	 */
 	private static final int SIDE_MIN = 120;
+
+	/** Hole PvP's icon on a nametag, as a texture for the list dropdown. */
+	private static final net.minecraft.resources.Identifier HOLE_PICKAXE =
+			net.minecraft.resources.Identifier.withDefaultNamespace(
+					"textures/item/netherite_pickaxe.png");
 
 	/** How wide a folded panel's tab is. */
 	private static final int TAB_WIDTH = 14;
@@ -1417,8 +1420,10 @@ public final class TagEditor {
 				lists.add(new Dropdown.Entry<>(Choice.of(list), list.displayName(),
 						ConfigScreen.logoOf(list)));
 			}
+			// The netherite pickaxe it wears on a nametag, not its shield logo,
+			// so the list reads the same here as on the tag it is choosing for.
 			lists.add(new Dropdown.Entry<>(Choice.HOLE, Gamemode.HOLE.displayName(),
-					ConfigScreen.modeIcon(TierList.SUBTIERS, Gamemode.HOLE)));
+					HOLE_PICKAXE));
 			tierList.setEntries(lists);
 			tierList.setBounds(x, y, right - x - PADDING);
 			tierList.draw(graphics, font, current(selected), mouseX, mouseY);
@@ -2188,10 +2193,10 @@ public final class TagEditor {
 		if (mode == null) {
 			return null;
 		}
-		// The same choice the tag itself makes, so the preview shows what will
-		// be drawn rather than the artwork the setting has replaced.
-		Component glyph = GlyphIcons.of(SpogTiersClient.config().iconStyle, mode);
-		return glyph != null ? glyph : ModeIcons.of(list, mode.key());
+		// The tag's own choice, so the preview shows what will be drawn: the
+		// glyph a style puts in place of the artwork, and Hole PvP's pickaxe
+		// rather than its shield logo.
+		return TagRenderer.iconFor(list, mode);
 	}
 
 	/**
