@@ -293,6 +293,15 @@ public final class TagEditor {
 	private int leftScrollMax;
 
 	/**
+	 * The same, for the preview in the middle, which scrolls once a short
+	 * window leaves its rows no room above the sharing row.
+	 */
+	private int centreScroll;
+	private int centreScrollMax;
+	private int centreLeft;
+	private int centreRight;
+
+	/**
 	 * Where each side panel was last drawn, so a scroll can be sent to
 	 * whichever one the pointer is over.
 	 */
@@ -818,6 +827,9 @@ public final class TagEditor {
 			return false;
 		}
 		for (Hit hit : hits) {
+			if (!visible(hit.top(), hit.bottom())) {
+				continue;
+			}
 			if (mouseX >= hit.left() && mouseX < hit.right()
 					&& mouseY >= hit.top() && mouseY < hit.bottom()) {
 				return true;
@@ -843,6 +855,9 @@ public final class TagEditor {
 			return false;
 		}
 		for (Hit hit : hits) {
+			if (!visible(hit.top(), hit.bottom())) {
+				continue;
+			}
 			if (mouseX >= hit.left() && mouseX < hit.right()
 					&& mouseY >= hit.top() && mouseY < hit.bottom()) {
 				return true;
@@ -1057,8 +1072,13 @@ public final class TagEditor {
 	private void drawPreview(GuiGraphicsExtractor graphics, int left, int top, int right,
 			int bottom, int mouseX, int mouseY) {
 		panel(graphics, left, top, right, bottom);
+		centreLeft = left;
+		centreRight = right;
 
-		int y = top + PADDING;
+		// Clipped to the panel, so on a short window what runs past its foot
+		// scrolls into view rather than drawing out over the screen below.
+		graphics.enableScissor(left + 1, top + 1, right - 1, bottom - 1);
+		int y = top + PADDING - centreScroll;
 		graphics.text(font, Component.literal("Editor"), left + PADDING, y, LABEL_COLOR);
 		y += font.lineHeight + 8;
 
@@ -1135,8 +1155,13 @@ public final class TagEditor {
 			perRow = fitPerRow(right - PADDING - barX, narrow, gap, labels.length);
 		}
 
+		// Against the pane's right edge, each row on its own: the buttons end
+		// where the preview above them does rather than trailing the plus.
 		for (int i = 0; i < labels.length; i++) {
-			colouredButton(graphics, labels[i], barX + i % perRow * (narrow + gap),
+			int rowStart = i / perRow * perRow;
+			int inRow = Math.min(perRow, labels.length - rowStart);
+			int rowX = right - PADDING - inRow * narrow - (inRow - 1) * gap;
+			colouredButton(graphics, labels[i], rowX + (i - rowStart) * (narrow + gap),
 					y + i / perRow * (ROW_HEIGHT + 4), narrow, mouseX, mouseY, ids[i],
 					tints[i], explains[i]);
 		}
@@ -1156,8 +1181,15 @@ public final class TagEditor {
 		// ROW_HEIGHT, so measuring the gap with the pitch left more space
 		// under the row than the padding either side of it.
 		int room = complaint == null ? 0 : font.lineHeight + 3;
-		drawCodeRow(graphics, left, Math.max(y + room, bottom - PADDING - BUTTON_HEIGHT),
-				right, mouseX, mouseY);
+		int codeY = Math.max(y + room, bottom - PADDING - BUTTON_HEIGHT - centreScroll);
+		drawCodeRow(graphics, left, codeY, right, mouseX, mouseY);
+		graphics.disableScissor();
+
+		// How far the content ran past the foot, so scrolling knows its limit.
+		// Measured unscrolled, hence adding the offset back.
+		centreScrollMax = Math.max(0, codeY + BUTTON_HEIGHT + PADDING + centreScroll - bottom);
+		centreScroll = Math.min(centreScroll, centreScrollMax);
+		drawScrollHint(graphics, right, top, bottom, centreScroll, centreScrollMax);
 	}
 
 	/**
@@ -1642,6 +1674,9 @@ public final class TagEditor {
 			return false;
 		}
 		for (Hit hit : hits) {
+			if (!visible(hit.top(), hit.bottom())) {
+				continue;
+			}
 			if (mouseX >= hit.left() && mouseX < hit.right()
 					&& mouseY >= hit.top() && mouseY < hit.bottom()) {
 				selected = hit.element();
@@ -1879,6 +1914,13 @@ public final class TagEditor {
 				return false;
 			}
 			scroll = Math.clamp(scroll - step, 0, scrollMax);
+			return true;
+		}
+		if (mouseX >= centreLeft && mouseX < centreRight) {
+			if (centreScrollMax <= 0) {
+				return false;
+			}
+			centreScroll = Math.clamp(centreScroll - step, 0, centreScrollMax);
 			return true;
 		}
 		return false;
