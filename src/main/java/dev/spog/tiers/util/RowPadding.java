@@ -28,6 +28,29 @@ public final class RowPadding {
 		return config != null && config.tagLayout != null && config.tagLayout.autoExpand;
 	}
 
+	/**
+	 * How much less the name line is padded when Essential is installed.
+	 *
+	 * <p>Its nameplate feature puts a backdrop strip either side of the label,
+	 * so the plate finishes wider than the text we measured and the rows either
+	 * side finish narrower. One pixel off the plate and one onto the rows is
+	 * what closes that, which was measured rather than derived -- taking two off
+	 * the plate overshot and pulled the box visibly inside the rows.
+	 */
+	private static final int ESSENTIAL_STRIPS = 1;
+
+	/**
+	 * Whether Essential is installed and drawing those strips.
+	 *
+	 * <p>The id is {@code essential-container}, which is what the jar declares
+	 * -- "essential" matches nothing and would have left this silently doing
+	 * nothing at all.
+	 */
+	private static boolean essential() {
+		return net.fabricmc.loader.api.FabricLoader.getInstance()
+				.isModLoaded("essential-container");
+	}
+
 	/** The widest of the three rows, or zero when the setting is off. */
 	public static int widest(Component plate, Component above, Component below) {
 		if (!wanted()) {
@@ -55,18 +78,24 @@ public final class RowPadding {
 		if (width <= 0) {
 			return plate;
 		}
-		// The full width with Essential installed too: it pads every row with
-		// a backdrop by the same strip either side, not only the plate, so
-		// the rows finish level without allowing for it.
-		return pad(plate, width);
+		// Padded to less than the target, because Essential's own strips make
+		// up the difference: padding it the full amount left the name line
+		// wider than the rows either side by exactly those two pixels.
+		return pad(plate, essential() ? width - ESSENTIAL_STRIPS : width);
 	}
 
-	/** One of the two extra rows, padded to match the name line. */
+	/**
+	 * One of the two extra rows, padded to match the name line.
+	 *
+	 * <p>A pixel wider than the measured width when Essential is installed:
+	 * its strips widen the name line either side, so a row padded to the bare
+	 * text measurement finishes just inside the plate it is meant to match.
+	 */
 	public static Component row(Component row, int width) {
 		if (width <= 0) {
 			return row;
 		}
-		return pad(row, width);
+		return pad(row, essential() ? width + 1 : width);
 	}
 
 	/**
