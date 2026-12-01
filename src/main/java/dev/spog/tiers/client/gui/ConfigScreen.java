@@ -403,19 +403,19 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 
 		body.textBox("Search", tierSearch, "Filter by tierlist or gamemode");
 
-		// A heading over each column. Index 0 is the leftmost, which is the
-		// order the first two were in before: Tiertagger, then Profile.
-		body.columnHeading(Component.literal("Tiertagger"), 0, COLUMNS);
-		body.columnHeading(Component.literal("Profile"), 1, COLUMNS);
-		// Wider than its column, so it ends where the switches under it do
-		// rather than centred off the edge of the panel.
+		// A heading over each column, Tiertagger, Profile and Tier Peek from
+		// the left. Tier Peek's is wider than its column, so it ends where the
+		// switches under it do rather than centred off the edge of the panel;
+		// the other two are spaced back from it at an even pitch.
 		Component peekHeading = Component.literal("Tier Peek");
 		int peekWidth = body.font().width(peekHeading);
 		int peekX = Math.min(body.columnX(2, COLUMNS) + (body.columnWidth() - peekWidth) / 2,
 				body.switchX() + dev.spog.spore.ui.widget.SporeSwitch.WIDTH - peekWidth);
-		body.graphics().text(body.font(), peekHeading, peekX, body.y(), SporeTheme.MUTED_COLOR);
 		peekLeft = peekX;
 		peekRight = peekX + peekWidth;
+		columnTitle(body, Component.literal("Tiertagger"), 0);
+		columnTitle(body, Component.literal("Profile"), 1);
+		body.graphics().text(body.font(), peekHeading, peekX, body.y(), SporeTheme.MUTED_COLOR);
 		body.endHeadings();
 
 		boolean searching = !tierQuery.isBlank();
@@ -489,21 +489,22 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 				config.isFetched(list) ? SporeTheme.TITLE_COLOR : SporeTheme.MUTED_COLOR);
 		// The name side of the row folds the list; the switches keep their
 		// own targets, which start where the first column does.
-		body.addZone(new Zone(body.x(), rowY - 4, body.columnX(0, COLUMNS), rowY + 10, () -> {
+		body.addZone(new Zone(body.x(), rowY - 4,
+				columnCentre(body, 0) - body.columnWidth() / 2, rowY + 10, () -> {
 			if (!expanded.remove(list)) {
 				expanded.add(list);
 			}
 		}));
 
-		body.columnSwitch(0, COLUMNS, config.isTagged(list), true, value -> {
+		columnSwitch(body, 0, config.isTagged(list), true, value -> {
 			config.setTagged(list, value);
 			config.save();
 		});
-		body.columnSwitch(1, COLUMNS, config.isEnabled(list), true, value -> {
+		columnSwitch(body, 1, config.isEnabled(list), true, value -> {
 			config.setEnabled(list, value);
 			config.save();
 		});
-		peekSwitch(body, config.isPeekedWhole(list), true, value -> {
+		columnSwitch(body, 2, config.isPeekedWhole(list), true, value -> {
 			config.setPeekedWhole(list, value);
 			config.save();
 		});
@@ -534,18 +535,18 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		body.graphics().text(body.font(), Component.literal(mode.displayName()),
 				x + LOGO_SIZE + 6, rowY, SporeTheme.LABEL_COLOR);
 
-		body.columnSwitch(0, COLUMNS, config.modeTagSwitch(list, mode), config.isTagged(list),
+		columnSwitch(body, 0, config.modeTagSwitch(list, mode), config.isTagged(list),
 				value -> {
 					config.setModeTagged(list, mode, value);
 					config.save();
 				});
-		body.columnSwitch(1, COLUMNS, config.modeProfileSwitch(list, mode), config.isEnabled(list),
+		columnSwitch(body, 1, config.modeProfileSwitch(list, mode), config.isEnabled(list),
 				value -> {
 					config.setModeShown(list, mode, value);
 					config.save();
 				});
 		boolean whole = config.isPeekedWhole(list);
-		peekSwitch(body, TierPeek.peeked(config, entry), !whole, value -> {
+		columnSwitch(body, 2, TierPeek.peeked(config, entry), !whole, value -> {
 			config.setPeeked(list, mode, value);
 			config.save();
 		});
@@ -593,21 +594,48 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		graphics.disableScissor();
 	}
 
+	/** The gap between two switch columns, the same as the library's. */
+	private static final int COLUMN_GAP = 10;
+
 	/**
-	 * A Tier Peek switch, centred under its heading. The heading is wider
-	 * than a column and is kept inside the panel, so a column switch would
-	 * sit off to the right of it.
+	 * Where a switch column's middle is.
+	 *
+	 * <p>Tier Peek's is under its heading, which is wider than a column and
+	 * kept inside the panel, so it sits left of where the library would put a
+	 * third column. The other two step back from it by the library's own
+	 * column pitch, so all three are the same distance apart.
 	 */
-	private void peekSwitch(Body body, boolean on, boolean enabled,
+	private int columnCentre(Body body, int column) {
+		int peek = (peekLeft + peekRight) / 2;
+		return peek - (COLUMNS - 1 - column) * (body.columnWidth() + COLUMN_GAP);
+	}
+
+	/** A column's heading, centred over its switches. */
+	private void columnTitle(Body body, Component title, int column) {
+		body.graphics().text(body.font(), title,
+				columnCentre(body, column) - body.font().width(title) / 2, body.y(),
+				SporeTheme.MUTED_COLOR);
+	}
+
+	/**
+	 * A switch in one of the three columns, centred under its heading. Each
+	 * takes clicks across its whole column, or across Tier Peek's heading,
+	 * which is the wider of the two.
+	 */
+	private void columnSwitch(Body body, int column, boolean on, boolean enabled,
 			java.util.function.Consumer<Boolean> onToggle) {
-		int centre = (peekLeft + peekRight) / 2;
+		int centre = columnCentre(body, column);
 		int switchY = body.y() - 2;
 		dev.spog.spore.ui.widget.SporeSwitch.draw(body.graphics(),
 				centre - dev.spog.spore.ui.widget.SporeSwitch.WIDTH / 2, switchY, on, enabled,
 				body.mouseX(), body.mouseY());
 		if (enabled) {
+			int half = body.columnWidth() / 2;
+			int zoneLeft = column == COLUMNS - 1 ? Math.min(peekLeft, centre - half) : centre - half;
+			int zoneRight = column == COLUMNS - 1 ? Math.max(peekRight, centre + half)
+					: centre + half;
 			int zoneTop = dev.spog.spore.ui.widget.SporeSwitch.zoneTop(switchY);
-			body.addZone(new Zone(peekLeft, zoneTop, peekRight,
+			body.addZone(new Zone(zoneLeft, zoneTop, zoneRight,
 					zoneTop + dev.spog.spore.ui.widget.SporeSwitch.zoneHeight(), () -> {
 				onToggle.accept(!on);
 				click();
@@ -651,15 +679,15 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 				body.x() + CARET_WIDTH + LOGO_SIZE + 6, rowY,
 				config.isHolePvpFetched() ? SporeTheme.TITLE_COLOR : SporeTheme.MUTED_COLOR);
 
-		body.columnSwitch(0, COLUMNS, config.isHolePvpTagged(), true, value -> {
+		columnSwitch(body, 0, config.isHolePvpTagged(), true, value -> {
 			config.holePvpTagged = value;
 			config.save();
 		});
-		body.columnSwitch(1, COLUMNS, config.isHolePvpShown(), true, value -> {
+		columnSwitch(body, 1, config.isHolePvpShown(), true, value -> {
 			config.holePvp = value;
 			config.save();
 		});
-		peekSwitch(body, config.isPeeked(TierList.SUBTIERS, Gamemode.HOLE), true,
+		columnSwitch(body, 2, config.isPeeked(TierList.SUBTIERS, Gamemode.HOLE), true,
 				value -> {
 					config.setPeeked(TierList.SUBTIERS, Gamemode.HOLE, value);
 					config.save();
