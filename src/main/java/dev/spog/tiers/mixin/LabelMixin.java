@@ -198,7 +198,15 @@ public class LabelMixin {
 			Component text, float y, float shift, boolean seeThrough, int light,
 			int background) {
 		int width = font.width(text);
-		float x = -width / 2.0f + shift;
+		// The row's place goes on the pose, and the text sits centred on its
+		// origin the way the plate's does. Essential pads every see-through
+		// text with a backdrop by a strip either side, placed from the pose's
+		// origin and the text's width rather than from where the text is
+		// drawn: with the offset carried by the text instead, the top row's
+		// strips landed on the name line, out beside the plate.
+		poseStack.pushPose();
+		poseStack.translate(shift, y, 0.0f);
+		float x = -width / 2.0f;
 
 		FormattedCharSequence ordered = text.getVisualOrderText();
 		// False for the tag's own state: vanilla draws a player nameplate with
@@ -227,14 +235,15 @@ public class LabelMixin {
 		// to bury the icons, and why the second pass is given nothing to
 		// draw behind it.
 		if (seeThrough) {
-			queue.submitText(poseStack, x, y, ordered, shadow, Font.DisplayMode.SEE_THROUGH,
+			queue.submitText(poseStack, x, 0.0f, ordered, shadow, Font.DisplayMode.SEE_THROUGH,
 					light, FAINT, background, 0);
-			queue.submitText(poseStack, x, y, ordered, shadow, Font.DisplayMode.NORMAL,
+			queue.submitText(poseStack, x, 0.0f, ordered, shadow, Font.DisplayMode.NORMAL,
 					LightCoordsUtil.lightCoordsWithEmission(light, EMISSION), SOLID, 0, 0);
 		} else {
-			queue.submitText(poseStack, x, y, ordered, shadow, Font.DisplayMode.NORMAL,
+			queue.submitText(poseStack, x, 0.0f, ordered, shadow, Font.DisplayMode.NORMAL,
 					light, FAINT, background, 0);
 		}
+		poseStack.popPose();
 	}
 
 }

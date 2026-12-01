@@ -111,7 +111,6 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 			Minecraft.getInstance().font, null);
 
 	{
-		tagEditor.onClose(this::onClose);
 	}
 
 	public ConfigScreen(Screen parent) {
@@ -164,15 +163,6 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 				Component.literal("Search"), value -> tierQuery = value));
 		tierSearch.setHint(Component.literal("Search gamemodes"));
 		tierSearch.setValue(tierQuery);
-	}
-
-	/**
-	 * The nametag tab ends a session rather than just closing a screen, so it
-	 * supplies its own Save and Close, Cancel and Reset instead of Done.
-	 */
-	@Override
-	protected boolean showsDoneButton(Tab tab) {
-		return tab != Tab.NAMETAG;
 	}
 
 	/**
@@ -253,13 +243,6 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		// settings tabs' rows are.
 		tagEditor.draw(graphics, left + TAG_EDITOR_GAP, top + TAG_EDITOR_GAP,
 				right - TAG_EDITOR_GAP, bottom, mouseX, mouseY);
-		// Lined up with the right panel's edge rather than the screen's
-		// margin, so the row of buttons ends where the panels above it do, at
-		// the same height Done sits at.
-		tagEditor.drawActions(graphics,
-				right - DONE_WIDTH,
-				height - SporeTheme.MARGIN - DONE_INSET - DONE_HEIGHT,
-				DONE_WIDTH, mouseX, mouseY);
 	}
 
 	/** The Toasts tab: which of SpogTiers' toasts are shown. */
