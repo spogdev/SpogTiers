@@ -249,6 +249,15 @@ public class SpogTiersConfig {
 	/** How opaque Tier Peek's HUD panel is, in percent. */
 	public int tierPeekHudOpacity = 70;
 
+	/**
+	 * How far off the crosshair, in degrees, a player may be and still be
+	 * picked for the HUD. Zero takes only a player the crosshair is on.
+	 */
+	public int tierPeekAimCone = 0;
+
+	/** The widest the aim cone goes, in degrees. */
+	public static final int MAX_AIM_CONE = 30;
+
 	/** How opaque Tier Peek's in-world panel is on the SpogTiers background, in percent. */
 	public int tierPeekWorldOpacity = 70;
 
@@ -1058,6 +1067,7 @@ public class SpogTiersConfig {
 		tierPeekHudY = Math.clamp(tierPeekHudY, 0.0, 1.0);
 		tierPeekHudScale = Math.clamp(tierPeekHudScale, 0.5, 2.0);
 		tierPeekHudOpacity = Math.clamp(tierPeekHudOpacity, 0, 100);
+		tierPeekAimCone = Math.clamp(tierPeekAimCone, 0, MAX_AIM_CONE);
 		tierPeekWorldOpacity = Math.clamp(tierPeekWorldOpacity, 0, 100);
 		if (leftTag == null) {
 			leftTag = new TagSlot(true, TierList.PVPTIERS, null);

@@ -728,6 +728,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 					config.save();
 				});
 			}
+			drawPeekConeRow(body, config);
 		} else {
 			peekBackground.setEnumEntries(SpogTiersConfig.TierPeekBackground.values(),
 					SpogTiersConfig.TierPeekBackground::title);
@@ -808,6 +809,32 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		body.addSliderZone(barX, top, SporeTheme.CONTROL_W, px -> {
 			double f = Math.clamp((double) (px - barX) / SporeTheme.CONTROL_W, 0.0, 1.0);
 			onChange.accept((int) Math.round(f * 20.0) * 5);
+		});
+		body.advance(SporeTheme.ROW_HEIGHT + 2);
+	}
+
+	/**
+	 * How far off the crosshair the HUD still picks a player, in whole
+	 * degrees. Zero reads as Off: only a player under the crosshair.
+	 */
+	private void drawPeekConeRow(Body body, SpogTiersConfig config) {
+		body.hoverControlRow();
+		body.graphics().text(body.font(), Component.literal("Aim Cone"),
+				body.x(), body.controlLabelY(), SporeTheme.LABEL_COLOR, false);
+		body.tooltipFor(body.x(), body.y() - 5, body.controlX(), body.y() + 12,
+				Component.literal("How far off the crosshair a player can be and still be shown"));
+
+		int max = SpogTiersConfig.MAX_AIM_CONE;
+		int degrees = config.tierPeekAimCone;
+		int barX = body.controlX();
+		int top = body.y() - 4;
+		SporeSlider.bar(body.graphics(), body.font(), barX, top, SporeTheme.CONTROL_W,
+				(double) degrees / max, degrees == 0 ? "Off" : degrees + "\u00B0", true,
+				body.mouseX(), body.mouseY());
+		body.addSliderZone(barX, top, SporeTheme.CONTROL_W, px -> {
+			double f = Math.clamp((double) (px - barX) / SporeTheme.CONTROL_W, 0.0, 1.0);
+			config.tierPeekAimCone = (int) Math.round(f * max);
+			config.save();
 		});
 		body.advance(SporeTheme.ROW_HEIGHT + 2);
 	}
