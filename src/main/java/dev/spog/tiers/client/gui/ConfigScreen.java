@@ -439,6 +439,12 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 			int listTop = body.y();
 			drawTierListRow(body, config, list, open);
 			if (open) {
+				// Pulled up under a framed list, so the first gamemode's
+				// highlight meets the line under the list's row the way the
+				// last one meets the frame's foot, rather than leaving a gap.
+				if (!searching) {
+					body.advance(-FOLD_LIFT);
+				}
 				for (TierPeek.Entry entry : modes) {
 					drawModeRow(body, config, entry);
 				}
@@ -558,6 +564,12 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	private static final int FOLD_BORDER = 0xA0465263;
 	/** The outline around its gamemodes, a shade darker, hanging off the first. */
 	private static final int FOLD_INNER_BORDER = 0xA0343D4A;
+
+	/**
+	 * How much higher an unfolded list's gamemodes start: the gap between
+	 * two rows' highlights, less the line drawn in it.
+	 */
+	private static final int FOLD_LIFT = 3;
 
 	/**
 	 * Frames an unfolded list: one outline round the list's row, and a

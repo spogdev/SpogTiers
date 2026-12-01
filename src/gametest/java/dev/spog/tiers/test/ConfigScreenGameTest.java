@@ -119,6 +119,11 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 		context.getInput().setCursorPos(300, 179);
 		context.waitTicks(5);
 		context.takeScreenshot("spogtiers-tiers-expanded");
+		// On its first gamemode, whose highlight should meet the line under
+		// the list's row.
+		context.getInput().setCursorPos(300, 198);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-tiers-first-mode");
 		context.runOnClient(client -> screen.searchForTest("npot"));
 		context.waitTicks(5);
 		context.takeScreenshot("spogtiers-tiers-search");
