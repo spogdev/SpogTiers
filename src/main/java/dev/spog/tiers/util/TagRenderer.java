@@ -604,7 +604,7 @@ public final class TagRenderer {
 			boolean listTagged = config.isTagged(list);
 			boolean holeOnly = !listTagged && list == TierList.SUBTIERS
 					&& config.isHolePvpTagged();
-			if (tiers == null || !config.isEnabled(list) || (!listTagged && !holeOnly)) {
+			if (tiers == null || (!listTagged && !holeOnly)) {
 				continue;
 			}
 			for (Map.Entry<Gamemode, Tier> ranked : tiers.all().entrySet()) {
@@ -620,6 +620,9 @@ public final class TagRenderer {
 					continue;
 				}
 				if (mode == Gamemode.HOLE ? !config.isHolePvpTagged() : holeOnly) {
+					continue;
+				}
+				if (!config.isModeTagged(list, mode)) {
 					continue;
 				}
 				if (tier == null || !tier.isRanked()

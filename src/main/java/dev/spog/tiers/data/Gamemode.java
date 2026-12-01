@@ -1,5 +1,7 @@
 package dev.spog.tiers.data;
 
+import java.util.List;
+
 import java.util.Locale;
 
 /**
@@ -64,6 +66,21 @@ public enum Gamemode {
 	/** Icon/label tint used in the profile panel. */
 	public int accent() {
 		return accent;
+	}
+
+	/**
+	 * Other names players use for this gamemode, so searching by any of them
+	 * finds it.
+	 */
+	public List<String> aliases() {
+		return switch (this) {
+			case NETH_POT -> List.of("npot", "netherite pot");
+			case CART -> List.of("minecart", "tnt minecart");
+			case VANILLA -> List.of("crystal");
+			case DIA_SMP -> List.of("dsmp", "diamond smp");
+			case HOLE -> List.of("mole pvp");
+			default -> List.of();
+		};
 	}
 
 	/**

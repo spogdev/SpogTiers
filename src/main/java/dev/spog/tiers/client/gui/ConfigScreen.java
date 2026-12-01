@@ -4,9 +4,11 @@ import dev.spog.spore.ui.theme.SporeDraw;
 
 import dev.spog.spore.ui.screen.SporeConfigScreen;
 import dev.spog.spore.ui.screen.SporeTab;
+import dev.spog.spore.ui.screen.Zone;
 import dev.spog.spore.ui.theme.SporeTheme;
 import dev.spog.spore.ui.widget.SporeDropdown;
 import dev.spog.spore.ui.widget.SporeSlider;
+import dev.spog.spore.ui.widget.SporeTextBox;
 import dev.spog.tiers.SpogTiers;
 import dev.spog.tiers.SpogTiersClient;
 import dev.spog.tiers.client.TierPeek;
@@ -89,13 +91,27 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	/** Tier Peek tab: where it shows, and what its rows above heads sit on. */
 	private SporeDropdown<SpogTiersConfig.TierPeekDisplay> peekDisplay;
 	private SporeDropdown<SpogTiersConfig.TierPeekBackground> peekBackground;
+	private SporeDropdown<SpogTiersConfig.TierPeekPosition> peekPosition;
+
+	/**
+	 * Tier Peek tab: filters the gamemode list as it is typed in.
+	 *
+	 * <p>The query is kept apart from the box, which is rebuilt whenever the
+	 * window is resized, so a search survives that.
+	 */
+	private SporeTextBox tierSearch;
+	private String tierQuery = "";
+	/** The Tier Peek heading's span, which its switches are centred under. */
+	private int peekLeft;
+	private int peekRight;
+	/** The tierlists whose gamemodes are unfolded on the Tiers tab. */
+	private final java.util.Set<TierList> expanded = java.util.EnumSet.noneOf(TierList.class);
 
 	/** The nametag tab, which is its own editor rather than a list of rows. */
 	private final TagEditor tagEditor = new TagEditor(
 			MinecraftClient.getInstance().textRenderer, null);
 
 	{
-		tagEditor.onClose(this::close);
 	}
 
 	public ConfigScreen(Screen parent) {
@@ -140,25 +156,25 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 			config.tierPeekWorldBackground = value;
 			config.save();
 		});
+		peekPosition = new SporeDropdown<>(value -> {
+			config.tierPeekWorldPosition = value;
+			config.save();
+		});
+		tierSearch = register(new SporeTextBox(textRenderer, SporeTheme.CONTROL_W,
+				Text.literal("Search"), value -> tierQuery = value));
+		tierSearch.setHint(Text.literal("Search gamemodes"));
+		tierSearch.setValue(tierQuery);
 	}
 
 	/**
-	 * The nametag tab ends a session rather than just closing a screen, so it
-	 * supplies its own Save and Close, Cancel and Reset instead of Done.
-	 */
-	@Override
-	protected boolean showsDoneButton(Tab tab) {
-		return tab != Tab.NAMETAG;
-	}
-
-	/**
-	 * The editor fills the body with three panels of its own, so a frame
-	 * around them would only draw a line across their tops joining them
-	 * together, and the right-hand panel scrolls on its own.
+	 * The editor lays out three panels of its own, and the right-hand one
+	 * scrolls on its own, so it draws its own inside; but inside the page's
+	 * frame, so the open tab leads into a page like every other tab's
+	 * rather than onto panels floating under the tab row.
 	 */
 	@Override
 	protected BodyStyle bodyStyle(Tab tab) {
-		return tab == Tab.NAMETAG ? BodyStyle.BARE : BodyStyle.FRAMED;
+		return tab == Tab.NAMETAG ? BodyStyle.BOXED : BodyStyle.FRAMED;
 	}
 
 	@Override
@@ -183,6 +199,17 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	 */
 	public void openTabForTest(Tab tab) {
 		setActiveTab(tab);
+	}
+
+	/** Unfolds a tierlist's gamemodes on the Tiers tab, for the client game test. */
+	public void expandForTest(TierList list) {
+		expanded.add(list);
+	}
+
+	/** Types into the Tiers tab's search, for the client game test. */
+	public void searchForTest(String query) {
+		tierSearch.setValue(query);
+		tierQuery = query;
 	}
 
 	@Override
@@ -213,16 +240,10 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 				break;
 			}
 		}
-		// SporeUI hands a bare tab the body from the line the tabs stand on, so
-		// the panels would otherwise sit directly against it.
-		tagEditor.draw(graphics, left, top + TAG_EDITOR_GAP, right, bottom, mouseX, mouseY);
-		// Lined up with the right panel's edge rather than the screen's
-		// margin, so the row of buttons ends where the panels above it do, at
-		// the same height Done sits at.
-		tagEditor.drawActions(graphics,
-				right - DONE_WIDTH,
-				height - SporeTheme.MARGIN - DONE_INSET - DONE_HEIGHT,
-				DONE_WIDTH, mouseX, mouseY);
+		// Inside the page's own frame, padded off it on every side the way the
+		// settings tabs' rows are.
+		tagEditor.draw(graphics, left + TAG_EDITOR_GAP, top + TAG_EDITOR_GAP,
+				right - TAG_EDITOR_GAP, bottom, mouseX, mouseY);
 	}
 
 	/** The Toasts tab: which of SpogTiers' toasts are shown. */
@@ -288,6 +309,12 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 					config.save();
 				});
 
+		body.toggle("Show Skin Selector", config.showSkinSelector,
+				"Show the row of past skins under the model",
+				value -> {
+					config.showSkinSelector = value;
+					config.save();
+				});
 		body.toggle("Show Copy Button", config.showCopyButton,
 				"Offer the copy-as-image button on a profile; Close takes its "
 						+ "place when it is off",
@@ -375,78 +402,117 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 
 		body.section("Tierlists");
 
-		// A heading over each column. Index 0 is the leftmost, which is the
-		// order the two were in before: Tiertagger, then Profile.
-		body.columnHeading(Text.literal("Tiertagger"), 0, 2);
-		body.columnHeading(Text.literal("Profile"), 1, 2);
+		body.textBox("Search", tierSearch, "Filter by tierlist or gamemode");
+
+		// A heading over each column, Tiertagger, Profile and Tier Peek from
+		// the left. Tier Peek's is wider than its column, so it ends where the
+		// switches under it do rather than centred off the edge of the panel;
+		// the other two are spaced back from it at an even pitch.
+		Text peekHeading = Text.literal("Tier Peek");
+		int peekWidth = body.font().getWidth(peekHeading);
+		int peekX = Math.min(body.columnX(2, COLUMNS) + (body.columnWidth() - peekWidth) / 2,
+				body.switchX() + dev.spog.spore.ui.widget.SporeSwitch.WIDTH - peekWidth);
+		peekLeft = peekX;
+		peekRight = peekX + peekWidth;
+		columnTitle(body, Text.literal("Tiertagger"), 0);
+		columnTitle(body, Text.literal("Profile"), 1);
+		body.graphics().drawTextWithShadow(body.font(), peekHeading, peekX, body.y(), SporeTheme.MUTED_COLOR);
 		body.endHeadings();
 
+		boolean searching = !tierQuery.isBlank();
+		boolean any = false;
 		for (TierList list : TierList.values()) {
-			boolean shown = config.isEnabled(list);
-			// Whether the list may be quoted on a nametag, and whether it is
-			// looked up at all. Hiding a list disables the tag switch with it,
-			// since a list nobody queries has nothing to tag.
-			boolean tagged = config.isTagged(list);
-
-			int rowY = body.y();
-			if (body.rowHovered()) {
-				body.highlightRow();
+			// Hole PvP is a row of its own below, not one of SubTiers' modes.
+			List<TierPeek.Entry> modes = new ArrayList<>();
+			for (Gamemode mode : list.gamemodes()) {
+				TierPeek.Entry entry = new TierPeek.Entry(list, mode);
+				if (mode != Gamemode.HOLE && (!searching || TierPeek.matches(entry, tierQuery))) {
+					modes.add(entry);
+				}
 			}
-			body.graphics().drawTexture(RenderPipelines.GUI_TEXTURED, logoOf(list),
-					body.x(), rowY - 3, 0.0f, 0.0f,
-					LOGO_SIZE, LOGO_SIZE, 64, 64, 64, 64);
-			body.graphics().drawTextWithShadow(body.font(), Text.literal(list.displayName()),
-					body.x() + LOGO_SIZE + 6, rowY,
-					shown ? SporeTheme.TITLE_COLOR : SporeTheme.MUTED_COLOR);
-
-			// Drawn off for a hidden list whatever the stored flag says: the
-			// switch is dead while the list is hidden, and showing it on would
-			// promise a tag that cannot appear.
-			body.columnSwitch(0, 2, tagged && shown, shown, value -> {
-				config.setTagged(list, value);
-				config.save();
-			});
-			body.columnSwitch(1, 2, shown, true, value -> {
-				config.setEnabled(list, value);
-				config.save();
-			});
-
-			body.advance(SporeTheme.ROW_HEIGHT);
+			if (searching && modes.isEmpty()) {
+				continue;
+			}
+			any = true;
+			// A search opens every list it finds something in, so the
+			// matches are on screen rather than folded away.
+			boolean open = searching || expanded.contains(list);
+			int listTop = body.y();
+			drawTierListRow(body, config, list, open);
+			if (open) {
+				// Pulled up under a framed list, so the first gamemode's
+				// highlight meets the line under the list's row the way the
+				// last one meets the frame's foot, rather than leaving a gap.
+				if (!searching) {
+					body.advance(-FOLD_LIFT);
+				}
+				for (TierPeek.Entry entry : modes) {
+					drawModeRow(body, config, entry);
+				}
+				// Framed only when opened by hand: a search opens every list
+				// it finds something in, and a stack of frames around each
+				// would be noise over what is already a filtered view.
+				if (!searching) {
+					drawFold(body, listTop, body.y());
+				}
+			}
 		}
 
-		drawHolePvpRow(body, config);
+		if (!searching || TierPeek.matches(new TierPeek.Entry(TierList.SUBTIERS, Gamemode.HOLE), tierQuery)) {
+			drawHolePvpRow(body, config);
+			any = true;
+		}
+		if (!any) {
+			body.label("No tierlists or gamemodes match");
+		}
 	}
 
-	/**
-	 * Hole PvP, under the lists it sits beside.
-	 *
-	 * <p>Not a {@link TierList}, since it ranks one gamemode and rides on the
-	 * SubTiers card, but it reads as a list to anyone choosing what to show,
-	 * so it gets the same row. Both switches go dead while SubTiers is hidden:
-	 * nothing fetches it then.
-	 */
-	private void drawHolePvpRow(Body body, SpogTiersConfig config) {
-		boolean available = config.isEnabled(TierList.SUBTIERS);
-		boolean shown = config.isHolePvpShown();
+	/** The switch columns on the Tierlists table: Tiertagger, Profile, Tier Peek. */
+	private static final int COLUMNS = 3;
+	/** The caret's column, ahead of a list's logo. */
+	private static final int CARET_WIDTH = 10;
+	/** How far a gamemode row sits in from its list's row. */
+	private static final int MODE_INDENT = CARET_WIDTH + 12;
 
+	/**
+	 * One tierlist: a caret that folds its gamemodes in and out, its logo and
+	 * name, and its three switches.
+	 *
+	 * <p>The switches stand alone: none of them turns another off. Each is
+	 * the master for its column below it -- Tiertagger and Profile off take
+	 * every gamemode's with them, and Tier Peek on shows the whole list.
+	 */
+	private void drawTierListRow(Body body, SpogTiersConfig config, TierList list, boolean open) {
 		int rowY = body.y();
 		if (body.rowHovered()) {
 			body.highlightRow();
 		}
-		body.graphics().drawTexture(RenderPipelines.GUI_TEXTURED,
-				modeIcon(TierList.SUBTIERS, Gamemode.HOLE),
-				body.x(), rowY - 3, 0.0f, 0.0f,
+		drawCaret(body, body.x() + 2, rowY + 2, open);
+		body.graphics().drawTexture(RenderPipelines.GUI_TEXTURED, logoOf(list),
+				body.x() + CARET_WIDTH, rowY - 3, 0.0f, 0.0f,
 				LOGO_SIZE, LOGO_SIZE, 64, 64, 64, 64);
-		body.graphics().drawTextWithShadow(body.font(), Text.literal(Gamemode.HOLE.displayName()),
-				body.x() + LOGO_SIZE + 6, rowY,
-				shown ? SporeTheme.TITLE_COLOR : SporeTheme.MUTED_COLOR);
+		body.graphics().drawTextWithShadow(body.font(), Text.literal(list.displayName()),
+				body.x() + CARET_WIDTH + LOGO_SIZE + 6, rowY,
+				config.isFetched(list) ? SporeTheme.TITLE_COLOR : SporeTheme.MUTED_COLOR);
+		// The name side of the row folds the list; the switches keep their
+		// own targets, which start where the first column does.
+		body.addZone(new Zone(body.x(), rowY - 4,
+				columnCentre(body, 0) - body.columnWidth() / 2, rowY + 10, () -> {
+			if (!expanded.remove(list)) {
+				expanded.add(list);
+			}
+		}));
 
-		body.columnSwitch(0, 2, config.isHolePvpTagged(), shown, value -> {
-			config.holePvpTagged = value;
+		columnSwitch(body, 0, config.isTagged(list), true, value -> {
+			config.setTagged(list, value);
 			config.save();
 		});
-		body.columnSwitch(1, 2, shown, available, value -> {
-			config.holePvp = value;
+		columnSwitch(body, 1, config.isEnabled(list), true, value -> {
+			config.setEnabled(list, value);
+			config.save();
+		});
+		columnSwitch(body, 2, config.isPeekedWhole(list), true, value -> {
+			config.setPeekedWhole(list, value);
 			config.save();
 		});
 
@@ -454,8 +520,198 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	}
 
 	/**
-	 * The Tier Peek tab: where it shows, that display's own settings, then
-	 * which tiers it shows.
+	 * One gamemode under its list, with its own three switches.
+	 *
+	 * <p>Each goes grey where its list's switch decides for it: Tiertagger or
+	 * Profile off on the list, or Tier Peek on. A grey switch still shows its
+	 * own setting, which comes back when the list's switch does.
+	 */
+	private void drawModeRow(Body body, SpogTiersConfig config, TierPeek.Entry entry) {
+		TierList list = entry.list();
+		Gamemode mode = entry.mode();
+
+		int rowY = body.y();
+		if (body.rowHovered()) {
+			body.highlightRow();
+		}
+		int x = body.x() + MODE_INDENT;
+		body.graphics().drawTexture(RenderPipelines.GUI_TEXTURED,
+				modeIcon(list, mode),
+				x, rowY - 3, 0.0f, 0.0f,
+				LOGO_SIZE, LOGO_SIZE, 64, 64, 64, 64);
+		body.graphics().drawTextWithShadow(body.font(), Text.literal(mode.displayName()),
+				x + LOGO_SIZE + 6, rowY, SporeTheme.LABEL_COLOR);
+
+		columnSwitch(body, 0, config.modeTagSwitch(list, mode), config.isTagged(list),
+				value -> {
+					config.setModeTagged(list, mode, value);
+					config.save();
+				});
+		columnSwitch(body, 1, config.modeProfileSwitch(list, mode), config.isEnabled(list),
+				value -> {
+					config.setModeShown(list, mode, value);
+					config.save();
+				});
+		boolean whole = config.isPeekedWhole(list);
+		columnSwitch(body, 2, TierPeek.peeked(config, entry), !whole, value -> {
+			config.setPeeked(list, mode, value);
+			config.save();
+		});
+
+		body.advance(SporeTheme.ROW_HEIGHT);
+	}
+
+	/** The outline around an unfolded list's own row: the /tiers card border's colour, brighter. */
+	private static final int FOLD_BORDER = 0xA0465263;
+	/** The outline around its gamemodes, a shade darker, hanging off the first. */
+	private static final int FOLD_INNER_BORDER = 0xA0343D4A;
+
+	/**
+	 * How much higher an unfolded list's gamemodes start: the gap between
+	 * two rows' highlights, less the line drawn in it.
+	 */
+	private static final int FOLD_LIFT = 3;
+
+	/**
+	 * Frames an unfolded list: one outline round the list's row, and a
+	 * darker one round its gamemodes that hangs off the first's bottom edge,
+	 * the pair reading as a tab and the drawer it opened.
+	 *
+	 * <p>The row's frame is a whole rounded outline, like a button. The
+	 * gamemodes' shares its bottom edge, and their rounded corners meet there,
+	 * each curving into the other; the shared edge is drawn once.
+	 *
+	 * @param listY the list row's y
+	 * @param endY the y after the last gamemode row
+	 */
+	private static void drawFold(Body body, int listY, int endY) {
+		var graphics = body.graphics();
+		// A pixel outside the row highlight's band all round, so the list's
+		// frame closes round its highlight and the line under it is the
+		// highlight's bottom edge.
+		int left = body.x() - 5;
+		int right = body.right() - SporeTheme.CARD_PADDING + 5;
+		int top = listY - 6;
+		int middle = listY + SporeTheme.SWITCH_H + 2;
+		// Likewise round the last gamemode's highlight.
+		int bottom = endY - SporeTheme.ROW_HEIGHT + SporeTheme.SWITCH_H + 2;
+		int radius = SporeTheme.PANEL_RADIUS;
+
+		SporeDraw.roundedOutline(graphics, left, top, right, middle, radius, FOLD_BORDER);
+
+		// Starts on the row's bottom edge, so its own top corners curve up
+		// into the row's; that shared edge is the row's, and left to it.
+		graphics.enableScissor(left, middle, right, bottom);
+		SporeDraw.roundedOutline(graphics, left, middle - 1, right, bottom, radius,
+				FOLD_INNER_BORDER);
+		graphics.disableScissor();
+	}
+
+	/** The gap between two switch columns, the same as the library's. */
+	private static final int COLUMN_GAP = 10;
+
+	/**
+	 * Where a switch column's middle is.
+	 *
+	 * <p>Tier Peek's is under its heading, which is wider than a column and
+	 * kept inside the panel, so it sits left of where the library would put a
+	 * third column. The other two step back from it by the library's own
+	 * column pitch, so all three are the same distance apart.
+	 */
+	private int columnCentre(Body body, int column) {
+		int peek = (peekLeft + peekRight) / 2;
+		return peek - (COLUMNS - 1 - column) * (body.columnWidth() + COLUMN_GAP);
+	}
+
+	/** A column's heading, centred over its switches. */
+	private void columnTitle(Body body, Text title, int column) {
+		body.graphics().drawTextWithShadow(body.font(), title,
+				columnCentre(body, column) - body.font().getWidth(title) / 2, body.y(),
+				SporeTheme.MUTED_COLOR);
+	}
+
+	/**
+	 * A switch in one of the three columns, centred under its heading. Each
+	 * takes clicks across its whole column, or across Tier Peek's heading,
+	 * which is the wider of the two.
+	 */
+	private void columnSwitch(Body body, int column, boolean on, boolean enabled,
+			java.util.function.Consumer<Boolean> onToggle) {
+		int centre = columnCentre(body, column);
+		int switchY = body.y() - 2;
+		dev.spog.spore.ui.widget.SporeSwitch.draw(body.graphics(),
+				centre - dev.spog.spore.ui.widget.SporeSwitch.WIDTH / 2, switchY, on, enabled,
+				body.mouseX(), body.mouseY());
+		if (enabled) {
+			int half = body.columnWidth() / 2;
+			int zoneLeft = column == COLUMNS - 1 ? Math.min(peekLeft, centre - half) : centre - half;
+			int zoneRight = column == COLUMNS - 1 ? Math.max(peekRight, centre + half)
+					: centre + half;
+			int zoneTop = dev.spog.spore.ui.widget.SporeSwitch.zoneTop(switchY);
+			body.addZone(new Zone(zoneLeft, zoneTop, zoneRight,
+					zoneTop + dev.spog.spore.ui.widget.SporeSwitch.zoneHeight(), () -> {
+				onToggle.accept(!on);
+				click();
+			}));
+		}
+	}
+
+	/**
+	 * A caret like a dropdown's: pointing right while folded, down while
+	 * open.
+	 */
+	private static void drawCaret(Body body, int x, int y, boolean open) {
+		int color = 0xFF8A93A0;
+		for (int i = 0; i < 3; i++) {
+			if (open) {
+				body.graphics().fill(x + i, y + i, x + 5 - i, y + i + 1, color);
+			} else {
+				body.graphics().fill(x + i, y - 1 + i, x + i + 1, y + 4 - i, color);
+			}
+		}
+	}
+
+	/**
+	 * Hole PvP, under the lists it sits beside.
+	 *
+	 * <p>Not a {@link TierList}, since it ranks one gamemode and rides on the
+	 * SubTiers card, but it reads as a list to anyone choosing what to show,
+	 * so it gets the same row, without a gamemode list to fold. Its switches
+	 * stand alone, from each other and from SubTiers'.
+	 */
+	private void drawHolePvpRow(Body body, SpogTiersConfig config) {
+		int rowY = body.y();
+		if (body.rowHovered()) {
+			body.highlightRow();
+		}
+		body.graphics().drawTexture(RenderPipelines.GUI_TEXTURED,
+				modeIcon(TierList.SUBTIERS, Gamemode.HOLE),
+				body.x() + CARET_WIDTH, rowY - 3, 0.0f, 0.0f,
+				LOGO_SIZE, LOGO_SIZE, 64, 64, 64, 64);
+		body.graphics().drawTextWithShadow(body.font(), Text.literal(Gamemode.HOLE.displayName()),
+				body.x() + CARET_WIDTH + LOGO_SIZE + 6, rowY,
+				config.isHolePvpFetched() ? SporeTheme.TITLE_COLOR : SporeTheme.MUTED_COLOR);
+
+		columnSwitch(body, 0, config.isHolePvpTagged(), true, value -> {
+			config.holePvpTagged = value;
+			config.save();
+		});
+		columnSwitch(body, 1, config.isHolePvpShown(), true, value -> {
+			config.holePvp = value;
+			config.save();
+		});
+		columnSwitch(body, 2, config.isPeeked(TierList.SUBTIERS, Gamemode.HOLE), true,
+				value -> {
+					config.setPeeked(TierList.SUBTIERS, Gamemode.HOLE, value);
+					config.save();
+				});
+
+		body.advance(SporeTheme.ROW_HEIGHT);
+	}
+
+	/**
+	 * The Tier Peek tab: where it shows, and that display's own settings.
+	 * Which tiers it shows are chosen on the Tiers tab.
 	 *
 	 * <p>Only the chosen display's settings are offered: a HUD position means
 	 * nothing to rows drawn above heads, and the reverse.
@@ -479,17 +735,35 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 						config.tierPeekHudBackground = value;
 						config.save();
 					});
+			if (config.tierPeekHudBackground) {
+				drawPeekOpacityRow(body, "Background Opacity", config.tierPeekHudOpacity, value -> {
+					config.tierPeekHudOpacity = value;
+					config.save();
+				});
+			}
+			drawPeekConeRow(body, config);
 		} else {
 			peekBackground.setEnumEntries(SpogTiersConfig.TierPeekBackground.values(),
 					SpogTiersConfig.TierPeekBackground::title);
 			body.dropdown("Background", peekBackground, config.tierPeekWorldBackground,
-					"What the rows above heads are drawn on");
-		}
-
-		body.section("Gamemodes");
-
-		for (TierPeek.Entry entry : TierPeek.all()) {
-			drawPeekRow(body, config, entry);
+					"What the tiers are drawn on");
+			if (config.tierPeekWorldBackground == SpogTiersConfig.TierPeekBackground.SPOGTIERS) {
+				drawPeekOpacityRow(body, "Background Opacity", config.tierPeekWorldOpacity, value -> {
+					config.tierPeekWorldOpacity = value;
+					config.save();
+				});
+			}
+			peekPosition.setEnumEntries(SpogTiersConfig.TierPeekPosition.values(),
+					SpogTiersConfig.TierPeekPosition::title);
+			body.dropdown("Position", peekPosition, config.tierPeekWorldPosition,
+					"Which side of the player the tiers sit on");
+			drawPeekDistanceRow(body, config);
+			body.toggle("Gamemode Names", config.tierPeekWorldNames,
+					"Name each gamemode beside its icon",
+					value -> {
+						config.tierPeekWorldNames = value;
+						config.save();
+					});
 		}
 	}
 
@@ -534,6 +808,70 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	}
 
 	/** The HUD's size, which runs 0.5..2.0 rather than over a list of steps. */
+	/** A panel opacity, 0 to 100 percent in steps of five. */
+	private void drawPeekOpacityRow(Body body, String title, int percent,
+			java.util.function.IntConsumer onChange) {
+		body.hoverControlRow();
+		body.graphics().drawText(body.font(), Text.literal(title),
+				body.x(), body.controlLabelY(), SporeTheme.LABEL_COLOR, false);
+
+		int barX = body.controlX();
+		int top = body.y() - 4;
+		SporeSlider.bar(body.graphics(), body.font(), barX, top, SporeTheme.CONTROL_W,
+				percent / 100.0, percent + "%", true, body.mouseX(), body.mouseY());
+		body.addSliderZone(barX, top, SporeTheme.CONTROL_W, px -> {
+			double f = Math.clamp((double) (px - barX) / SporeTheme.CONTROL_W, 0.0, 1.0);
+			onChange.accept((int) Math.round(f * 20.0) * 5);
+		});
+		body.advance(SporeTheme.ROW_HEIGHT + 2);
+	}
+
+	/**
+	 * How far off the crosshair the HUD still picks a player, in whole
+	 * degrees. Zero reads as Off: only a player under the crosshair.
+	 */
+	private void drawPeekConeRow(Body body, SpogTiersConfig config) {
+		body.hoverControlRow();
+		body.graphics().drawText(body.font(), Text.literal("Aim Cone"),
+				body.x(), body.controlLabelY(), SporeTheme.LABEL_COLOR, false);
+		body.tooltipFor(body.x(), body.y() - 5, body.controlX(), body.y() + 12,
+				Text.literal("How far off the crosshair a player can be and still be shown"));
+
+		int max = SpogTiersConfig.MAX_AIM_CONE;
+		int degrees = config.tierPeekAimCone;
+		int barX = body.controlX();
+		int top = body.y() - 4;
+		SporeSlider.bar(body.graphics(), body.font(), barX, top, SporeTheme.CONTROL_W,
+				(double) degrees / max, degrees == 0 ? "Off" : degrees + "\u00B0", true,
+				body.mouseX(), body.mouseY());
+		body.addSliderZone(barX, top, SporeTheme.CONTROL_W, px -> {
+			double f = Math.clamp((double) (px - barX) / SporeTheme.CONTROL_W, 0.0, 1.0);
+			config.tierPeekAimCone = (int) Math.round(f * max);
+			config.save();
+		});
+		body.advance(SporeTheme.ROW_HEIGHT + 2);
+	}
+
+	/** The in-world card's distance from the player, in fifths of a block. */
+	private void drawPeekDistanceRow(Body body, SpogTiersConfig config) {
+		body.hoverControlRow();
+		body.graphics().drawText(body.font(), Text.literal("Distance"),
+				body.x(), body.controlLabelY(), SporeTheme.LABEL_COLOR, false);
+
+		int barX = body.controlX();
+		int top = body.y() - 4;
+		double distance = config.tierPeekWorldDistance;
+		SporeSlider.bar(body.graphics(), body.font(), barX, top, SporeTheme.CONTROL_W,
+				distance / 4.0, String.format(java.util.Locale.ROOT, "%.1f blocks", distance), true,
+				body.mouseX(), body.mouseY());
+		body.addSliderZone(barX, top, SporeTheme.CONTROL_W, px -> {
+			double f = Math.clamp((double) (px - barX) / SporeTheme.CONTROL_W, 0.0, 1.0);
+			config.tierPeekWorldDistance = Math.round(f * 4.0 * 5.0) / 5.0;
+			config.save();
+		});
+		body.advance(SporeTheme.ROW_HEIGHT + 2);
+	}
+
 	private void drawPeekScaleRow(Body body, SpogTiersConfig config) {
 		body.hoverControlRow();
 		body.graphics().drawText(body.font(), Text.literal("HUD Size"),
@@ -552,46 +890,6 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 			config.save();
 		});
 		body.advance(SporeTheme.ROW_HEIGHT + 2);
-	}
-
-	/** Size of the list's logo pinned over a gamemode icon's corner. */
-	private static final int BADGE_SIZE = 8;
-
-	/**
-	 * One tier on the checklist: the gamemode's icon with its list's logo
-	 * small over the corner, the list and gamemode, and a switch at the end.
-	 *
-	 * <p>The switch is dead while the list is hidden, since nothing is looked
-	 * up for it then.
-	 */
-	private void drawPeekRow(Body body, SpogTiersConfig config, TierPeek.Entry entry) {
-		boolean available = TierPeek.available(config, entry);
-		boolean on = config.isPeeked(entry.list(), entry.mode());
-
-		int rowY = body.y();
-		if (body.rowHovered()) {
-			body.highlightRow();
-		}
-		int iconY = rowY - 3;
-		body.graphics().drawTexture(RenderPipelines.GUI_TEXTURED,
-				modeIcon(entry.list(), entry.mode()),
-				body.x(), iconY, 0.0f, 0.0f,
-				LOGO_SIZE, LOGO_SIZE, 64, 64, 64, 64);
-		// Hung two pixels off the icon's bottom-right corner, so it reads as a
-		// badge on the icon rather than a second icon squeezed in beside it.
-		body.graphics().drawTexture(RenderPipelines.GUI_TEXTURED, logoOf(entry.list()),
-				body.x() + LOGO_SIZE - BADGE_SIZE + 2, iconY + LOGO_SIZE - BADGE_SIZE + 2,
-				0.0f, 0.0f, BADGE_SIZE, BADGE_SIZE, 64, 64, 64, 64);
-		body.graphics().drawTextWithShadow(body.font(), Text.literal(entry.title()),
-				body.x() + LOGO_SIZE + 6, rowY,
-				available ? SporeTheme.TITLE_COLOR : SporeTheme.MUTED_COLOR);
-
-		body.columnSwitch(0, 1, on && available, available, value -> {
-			config.setPeeked(entry.list(), entry.mode(), value);
-			config.save();
-		});
-
-		body.advance(SporeTheme.ROW_HEIGHT);
 	}
 
 	/**

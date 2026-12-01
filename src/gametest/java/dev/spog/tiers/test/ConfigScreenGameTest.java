@@ -49,6 +49,44 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 			context.takeScreenshot("spogtiers-" + tab.name().toLowerCase(Locale.ROOT));
 		}
 
+		// The pointer on a switch row of the tag editor's settings, so its row
+		// highlight is seen.
+		context.runOnClient(client -> screen.openTabForTest(ConfigScreen.Tab.NAMETAG));
+		context.getInput().setCursorPos(80, 131);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-nametag-hover");
+
+		// A narrower window, where the side panels give up width to the
+		// preview and their labels are cut short to fit.
+		context.getInput().resizeWindow(560, 480);
+		context.getInput().setCursorPos(280, 470);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-nametag-narrow");
+		context.getInput().resizeWindow(854, 480);
+		context.waitTicks(5);
+
+		// The default GUI scale on this window is too narrow for all three of
+		// the editor's panels, so the side ones fold into tabs: shown folded,
+		// then with each drawn out by the pointer on its tab.
+		context.runOnClient(client -> {
+			client.options.getGuiScale().setValue(2);
+			client.onResolutionChanged();
+		});
+		context.getInput().setCursorPos(427, 470);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-nametag-folded");
+		context.getInput().setCursorPos(58, 240);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-nametag-folded-left");
+		context.getInput().setCursorPos(796, 240);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-nametag-folded-right");
+		context.runOnClient(client -> {
+			client.options.getGuiScale().setValue(1);
+			client.onResolutionChanged();
+		});
+		context.waitTicks(5);
+
 		// Tier Peek with a few tiers on, under each display, so both sets of
 		// per-display settings and the switches in both states are seen.
 		context.runOnClient(client -> {
@@ -66,6 +104,30 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 				dev.spog.tiers.config.SpogTiersConfig.TierPeekDisplay.HUD);
 		context.waitTicks(5);
 		context.takeScreenshot("spogtiers-tier-peek-hud");
+
+		// The Tiers table with one list unfolded and another shown whole in
+		// Tier Peek, then a search by a gamemode's other name.
+		context.runOnClient(client -> {
+			var config = dev.spog.tiers.SpogTiersClient.config();
+			config.setPeekedWhole(dev.spog.tiers.data.TierList.PVPTIERS, true);
+			screen.expandForTest(dev.spog.tiers.data.TierList.MCTIERS);
+			screen.expandForTest(dev.spog.tiers.data.TierList.PVPTIERS);
+			screen.openTabForTest(ConfigScreen.Tab.TIER_LISTS);
+		});
+		// On the unfolded list's own row, so its frame is seen round the
+		// highlight.
+		context.getInput().setCursorPos(300, 179);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-tiers-expanded");
+		// On its first gamemode, whose highlight should meet the line under
+		// the list's row.
+		context.getInput().setCursorPos(300, 198);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-tiers-first-mode");
+		context.runOnClient(client -> screen.searchForTest("npot"));
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-tiers-search");
+		context.runOnClient(client -> screen.searchForTest(""));
 
 		// The pointer in the empty middle of the Tier Colors row and of a
 		// tierlist row, so the screenshots show the whole row lighting up.
