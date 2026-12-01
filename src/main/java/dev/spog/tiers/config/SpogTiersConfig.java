@@ -275,7 +275,7 @@ public class SpogTiersConfig {
 	 * above the head, or out from the side of the body. 0 to 4, in steps of
 	 * 0.2.
 	 */
-	public double tierPeekWorldDistance = 0.4;
+	public double tierPeekWorldDistance = 0.6;
 
 	/**
 	 * The tiers Tier Peek shows, each as {@link #tierPeekKey}.
