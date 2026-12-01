@@ -328,6 +328,10 @@ public final class TierPeek {
 	 * someone off to the side while the crosshair was on nothing. The ray has
 	 * to cross the player's hitbox, and the nearest one crossed wins.
 	 *
+	 * <p>The Aim Cone setting widens that: a player within that many degrees
+	 * of the crosshair counts too. One the crosshair is actually on still wins,
+	 * and otherwise the one nearest the crosshair does.
+	 *
 	 * <p>Only players in the tab list count. Servers stand fake players about
 	 * as NPCs, often out of sight inside walls or floors, and those are never
 	 * listed.
@@ -338,10 +342,16 @@ public final class TierPeek {
 			return null;
 		}
 		Vec3 eye = self.getEyePosition();
-		Vec3 end = eye.add(self.getViewVector(1.0f).scale(RANGE));
+		Vec3 look = self.getViewVector(1.0f);
+		Vec3 end = eye.add(look.scale(RANGE));
+		double cone = Math.toRadians(SpogTiersClient.config().tierPeekAimCone);
 
 		Player best = null;
 		double bestDistance = Double.MAX_VALUE;
+		// The nearest to the crosshair of those only the cone takes, used
+		// when the crosshair itself is on nobody.
+		Player nearest = null;
+		double nearestOff = Double.MAX_VALUE;
 		for (Player candidate : self.level().players()) {
 			if (candidate == self || candidate.isSpectator() || candidate.isInvisibleTo(self)) {
 				continue;
@@ -352,6 +362,13 @@ public final class TierPeek {
 			AABB box = candidate.getBoundingBox().inflate(AIM_SLACK);
 			Optional<Vec3> hit = box.clip(eye, end);
 			if (hit.isEmpty()) {
+				if (cone > 0.0) {
+					double off = offCrosshair(eye, look, candidate);
+					if (off <= cone && off < nearestOff && self.hasLineOfSight(candidate)) {
+						nearest = candidate;
+						nearestOff = off;
+					}
+				}
 				continue;
 			}
 			double distance = eye.distanceToSqr(hit.get());
@@ -361,7 +378,27 @@ public final class TierPeek {
 			best = candidate;
 			bestDistance = distance;
 		}
-		return best;
+		return best != null ? best : nearest;
+	}
+
+	/**
+	 * How far a player is off the crosshair, in radians, measured to the
+	 * edge of their body rather than its middle: so a near player, who fills
+	 * more of the view, is in the cone sooner than a far one. Out of range is
+	 * infinitely far off.
+	 */
+	private static double offCrosshair(Vec3 eye, Vec3 look, Player candidate) {
+		Vec3 to = candidate.getBoundingBox().getCenter().subtract(eye);
+		double distance = to.length();
+		if (distance < 1.0e-4) {
+			return 0.0;
+		}
+		if (distance > RANGE) {
+			return Double.MAX_VALUE;
+		}
+		double angle = Math.acos(Math.clamp(look.dot(to) / distance, -1.0, 1.0));
+		double radius = Math.atan2(candidate.getBbHeight() / 2.0, distance);
+		return Math.max(0.0, angle - radius);
 	}
 
 	/**
