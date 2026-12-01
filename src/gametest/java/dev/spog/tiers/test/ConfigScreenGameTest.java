@@ -56,6 +56,37 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 		context.waitTicks(5);
 		context.takeScreenshot("spogtiers-nametag-hover");
 
+		// A narrower window, where the side panels give up width to the
+		// preview and their labels are cut short to fit.
+		context.getInput().resizeWindow(560, 480);
+		context.getInput().setCursorPos(280, 470);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-nametag-narrow");
+		context.getInput().resizeWindow(854, 480);
+		context.waitTicks(5);
+
+		// The default GUI scale on this window is too narrow for all three of
+		// the editor's panels, so the side ones fold into tabs: shown folded,
+		// then with each drawn out by the pointer on its tab.
+		context.runOnClient(client -> {
+			client.options.guiScale().set(2);
+			client.resizeGui();
+		});
+		context.getInput().setCursorPos(427, 470);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-nametag-folded");
+		context.getInput().setCursorPos(58, 240);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-nametag-folded-left");
+		context.getInput().setCursorPos(796, 240);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-nametag-folded-right");
+		context.runOnClient(client -> {
+			client.options.guiScale().set(1);
+			client.resizeGui();
+		});
+		context.waitTicks(5);
+
 		// Tier Peek with a few tiers on, under each display, so both sets of
 		// per-display settings and the switches in both states are seen.
 		context.runOnClient(client -> {
