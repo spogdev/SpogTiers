@@ -152,8 +152,49 @@ public final class TagEditor {
 	 */
 	private static final int PREVIEW_ROW = 15;
 
-	/** How wide the side panels are; the centre takes what is left. */
+	/**
+	 * How wide the side panels are when there is room; the centre takes what
+	 * is left.
+	 */
 	private static final int SIDE_WIDTH = 168;
+
+	/**
+	 * The narrowest the preview is squeezed to. Past this the side panels give
+	 * up width instead, since the tag being arranged is what the tab is for.
+	 */
+	private static final int CENTRE_MIN = 250;
+
+	/**
+	 * The narrowest a side panel gets before both fold away into tabs. Below
+	 * this a label has room for a letter or two and the switch, which reads
+	 * as broken rather than as cut short.
+	 */
+	private static final int SIDE_MIN = 120;
+
+	/** How wide a folded panel's tab is. */
+	private static final int TAB_WIDTH = 14;
+
+	/** A folded panel's flyout: an opaque fill, so the preview does not show through. */
+	private static final int FLYOUT_FILL = 0xFF121820;
+
+	/** Which folded panel is out, when the panels are folded. */
+	private enum Flyout {
+		NONE, LEFT, RIGHT
+	}
+
+	/** Whether the side panels are folded into tabs, as of the last frame. */
+	private boolean folded;
+	/** The panel out over the preview, and the span it covers. */
+	private Flyout flyout = Flyout.NONE;
+	private int flyoutLeft;
+	private int flyoutRight;
+	/**
+	 * Where the out panel's controls start in {@link #buttons}. They are
+	 * drawn after the preview, over it, so a click inside the panel is
+	 * matched against these alone rather than against the preview's controls
+	 * underneath.
+	 */
+	private int flyoutButtons;
 
 	/** The bar at the bottom of the right panel that delete is pinned to. */
 	private static final int FOOTER_HEIGHT = 26;
@@ -266,13 +307,6 @@ public final class TagEditor {
 	private boolean dragMoved;
 
 	private final Runnable onChange;
-
-	/** Closes the screen, for Save & Close. */
-	private Runnable closer = () -> { };
-
-	public void onClose(Runnable closer) {
-		this.closer = closer;
-	}
 
 	private record Hit(TagLayout.Element element, int left, int top, int right, int bottom) {
 	}
@@ -440,10 +474,19 @@ public final class TagEditor {
 		// iconStyle is always listed: it lives in the left pane rather than in
 		// the panel that follows the selection, so it has to take clicks and
 		// draw its list whatever is selected.
-		if (selected != null && selected.kind == TagLayout.Kind.TIER) {
-			return List.of(creator, tierList, tierMode, iconStyle, textShadow);
+		// A folded panel that is not out has no lists to click or draw.
+		List<Dropdown<?>> all = new ArrayList<>();
+		all.add(creator);
+		if (selected != null && selected.kind == TagLayout.Kind.TIER
+				&& (!folded || flyout == Flyout.RIGHT)) {
+			all.add(tierList);
+			all.add(tierMode);
 		}
-		return List.of(creator, iconStyle, textShadow);
+		if (!folded || flyout == Flyout.LEFT) {
+			all.add(iconStyle);
+			all.add(textShadow);
+		}
+		return all;
 	}
 
 	public void closeDropdowns() {
@@ -471,21 +514,29 @@ public final class TagEditor {
 		optionHover = null;
 		hoverButton = null;
 
-		int centreLeft = left + SIDE_WIDTH + PADDING;
-		int centreRight = right - SIDE_WIDTH - PADDING;
-
-		// Remembered so a scroll goes to the panel the pointer is over rather
-		// than always to the right one.
-		leftPaneLeft = left;
-		leftPaneRight = left + SIDE_WIDTH;
-		rightPaneLeft = centreRight + PADDING;
-		rightPaneRight = right;
 		paneTop = top;
 		paneBottom = bottom;
 
-		drawGeneral(graphics, left, top, left + SIDE_WIDTH, bottom, mouseX, mouseY);
-		drawPreview(graphics, centreLeft, top, centreRight, bottom, mouseX, mouseY);
-		drawElement(graphics, centreRight + PADDING, top, right, bottom, mouseX, mouseY);
+		// The side panels give width up to the preview on a narrow window, and
+		// fold away entirely once they would be too thin to read.
+		int side = Math.min(SIDE_WIDTH, (right - left - PADDING * 2 - CENTRE_MIN) / 2);
+		folded = side < SIDE_MIN;
+		if (folded) {
+			drawFolded(graphics, left, top, right, bottom, mouseX, mouseY);
+		} else {
+			flyout = Flyout.NONE;
+			flyoutButtons = 0;
+			// Remembered so a scroll goes to the panel the pointer is over
+			// rather than always to the right one.
+			leftPaneLeft = left;
+			leftPaneRight = left + side;
+			rightPaneLeft = right - side;
+			rightPaneRight = right;
+			drawGeneral(graphics, left, top, left + side, bottom, mouseX, mouseY);
+			drawPreview(graphics, left + side + PADDING, top, right - side - PADDING, bottom,
+					mouseX, mouseY);
+			drawElement(graphics, right - side, top, right, bottom, mouseX, mouseY);
+		}
 
 		// The dragged element rides the pointer, drawn last so it is over
 		// everything it might be dropped onto.
@@ -498,6 +549,114 @@ public final class TagEditor {
 			drawElementText(graphics, dragging, x + 3,
 					y + (PREVIEW_ROW - font.lineHeight) / 2, true);
 		}
+	}
+
+	/**
+	 * The three panels on a window too narrow for all of them: the preview
+	 * between two tabs, and whichever side panel the pointer is on drawn out
+	 * over it.
+	 *
+	 * <p>A panel comes out when the pointer reaches its tab and stays out
+	 * while the pointer is anywhere over it, or while one of its lists is
+	 * open -- a list hangs below its panel, and choosing from it should not
+	 * fold the panel away under the pointer.
+	 */
+	private void drawFolded(GuiGraphicsExtractor graphics, int left, int top, int right,
+			int bottom, int mouseX, int mouseY) {
+		int width = Math.min(SIDE_WIDTH, right - left - TAB_WIDTH - PADDING);
+		boolean leftHeld = iconStyle.isOpen() || textShadow.isOpen();
+		boolean rightHeld = tierList.isOpen() || tierMode.isOpen();
+		int leftReach = flyout == Flyout.LEFT ? left + width : left + TAB_WIDTH;
+		int rightReach = flyout == Flyout.RIGHT ? right - width : right - TAB_WIDTH;
+		boolean onLeft = mouseY >= top && mouseY < bottom && mouseX >= left && mouseX < leftReach;
+		boolean onRight = mouseY >= top && mouseY < bottom && mouseX >= rightReach
+				&& mouseX < right;
+		if (leftHeld || (onLeft && !rightHeld)) {
+			flyout = Flyout.LEFT;
+		} else if (rightHeld || onRight) {
+			flyout = Flyout.RIGHT;
+		} else {
+			flyout = Flyout.NONE;
+		}
+		// A panel folded away takes its lists with it, so none is left
+		// hanging open with nothing to hang from.
+		if (flyout != Flyout.LEFT) {
+			iconStyle.close();
+			textShadow.close();
+		}
+		if (flyout != Flyout.RIGHT) {
+			tierList.close();
+			tierMode.close();
+		}
+		flyoutLeft = flyout == Flyout.LEFT ? left : right - width;
+		flyoutRight = flyout == Flyout.LEFT ? left + width : right;
+
+		// The preview does not answer to a pointer that is over the panel
+		// drawn on top of it.
+		boolean covered = underFlyout(mouseX, mouseY);
+		int previewX = covered ? Integer.MIN_VALUE / 2 : mouseX;
+		int previewY = covered ? Integer.MIN_VALUE / 2 : mouseY;
+		foldTab(graphics, left, top, left + TAB_WIDTH, bottom, true, flyout == Flyout.LEFT);
+		foldTab(graphics, right - TAB_WIDTH, top, right, bottom, false,
+				flyout == Flyout.RIGHT);
+		drawPreview(graphics, left + TAB_WIDTH + PADDING, top, right - TAB_WIDTH - PADDING,
+				bottom, previewX, previewY);
+
+		// Nothing to scroll in a panel that is not out.
+		leftPaneLeft = leftPaneRight = rightPaneLeft = rightPaneRight = 0;
+		flyoutButtons = buttons.size();
+		if (flyout == Flyout.NONE) {
+			return;
+		}
+		SporeDraw.roundedFill(graphics, flyoutLeft, top, flyoutRight, bottom,
+				SporeTheme.PANEL_RADIUS, FLYOUT_FILL);
+		if (flyout == Flyout.LEFT) {
+			leftPaneLeft = flyoutLeft;
+			leftPaneRight = flyoutRight;
+			drawGeneral(graphics, flyoutLeft, top, flyoutRight, bottom, mouseX, mouseY);
+		} else {
+			rightPaneLeft = flyoutLeft;
+			rightPaneRight = flyoutRight;
+			drawElement(graphics, flyoutLeft, top, flyoutRight, bottom, mouseX, mouseY);
+		}
+	}
+
+	/** Whether a point is over the folded panel that is out, if one is. */
+	private boolean underFlyout(double x, double y) {
+		return folded && flyout != Flyout.NONE && x >= flyoutLeft && x < flyoutRight
+				&& y >= paneTop && y < paneBottom;
+	}
+
+	/**
+	 * A folded panel's tab: a slim panel with an arrow pointing the way the
+	 * panel comes out.
+	 */
+	private void foldTab(GuiGraphicsExtractor graphics, int left, int top, int right,
+			int bottom, boolean pointsRight, boolean out) {
+		panel(graphics, left, top, right, bottom);
+		int colour = out ? ACCENT : LABEL_COLOR;
+		int cy = (top + bottom) / 2;
+		// A solid triangle, five columns narrowing from nine rows to one.
+		int x = (left + right) / 2 - 2;
+		for (int i = 0; i < 5; i++) {
+			int column = pointsRight ? x + i : x + 4 - i;
+			graphics.fill(column, cy - 4 + i, column + 1, cy + 5 - i, colour);
+		}
+	}
+
+	/**
+	 * A line of text cut to fit {@code width}, ending in "..." when it was cut.
+	 *
+	 * <p>For the side panels' labels, which share their width with a switch
+	 * or the panel's edge and would otherwise run under it once the panel
+	 * narrows.
+	 */
+	private String fit(String text, int width) {
+		if (font.width(text) <= width) {
+			return text;
+		}
+		String dots = "...";
+		return font.plainSubstrByWidth(text, Math.max(0, width - font.width(dots))) + dots;
 	}
 
 	/**
@@ -624,7 +783,8 @@ public final class TagEditor {
 	 * different cursors: a button wants the hand, a text box wants the caret.
 	 */
 	public boolean isOverText(int mouseX, int mouseY) {
-		if (codeBox != null && mouseX >= codeBox.left() && mouseX < codeBox.right()
+		if (codeBox != null && !underFlyout(mouseX, mouseY)
+				&& mouseX >= codeBox.left() && mouseX < codeBox.right()
 				&& mouseY >= codeBox.top() && mouseY < codeBox.bottom()) {
 			return true;
 		}
@@ -651,6 +811,9 @@ public final class TagEditor {
 	 * pointing hand, since they are pressed rather than moved.
 	 */
 	public boolean isOverElement(int mouseX, int mouseY) {
+		if (underFlyout(mouseX, mouseY)) {
+			return false;
+		}
 		for (Hit hit : hits) {
 			if (mouseX >= hit.left() && mouseX < hit.right()
 					&& mouseY >= hit.top() && mouseY < hit.bottom()) {
@@ -662,7 +825,9 @@ public final class TagEditor {
 
 	/** Whether the pointer is over anything clickable, for the cursor. */
 	public boolean isOverControl(int mouseX, int mouseY) {
-		for (Button button : buttons) {
+		boolean covered = underFlyout(mouseX, mouseY);
+		for (int i = covered ? flyoutButtons : 0; i < buttons.size(); i++) {
+			Button button = buttons.get(i);
 			if (button.clipped() && !visible(button.top(), button.bottom())) {
 				continue;
 			}
@@ -670,6 +835,9 @@ public final class TagEditor {
 					&& mouseY >= button.top() && mouseY < button.bottom()) {
 				return true;
 			}
+		}
+		if (covered) {
+			return false;
 		}
 		for (Hit hit : hits) {
 			if (mouseX >= hit.left() && mouseX < hit.right()
@@ -756,7 +924,8 @@ public final class TagEditor {
 		// tabs above or the footer below. Inside the border, which stays put.
 		graphics.enableScissor(left + 1, top + 1, right - 1, bottom - 1);
 
-		graphics.text(font, Component.literal("Settings"), x, y, LABEL_COLOR);
+		graphics.text(font, Component.literal(fit("Settings", right - PADDING - x)), x, y,
+				LABEL_COLOR);
 		y += font.lineHeight + 6;
 		y = rule(graphics, left, right, y);
 
@@ -764,7 +933,8 @@ public final class TagEditor {
 				mouseX, mouseY, "toggle.enabled");
 		y = rule(graphics, left, right, y);
 
-		graphics.text(font, Component.literal("Show tiers in..."), x, y, LABEL_COLOR);
+		graphics.text(font, Component.literal(fit("Show tiers in...", right - PADDING - x)), x, y,
+				LABEL_COLOR);
 		y += font.lineHeight + 6;
 		y = toggle(graphics, "Nametag", config.showNametags, x, y, right - PADDING,
 				mouseX, mouseY, "toggle.nametag");
@@ -819,7 +989,8 @@ public final class TagEditor {
 		}
 
 		int shadowTop = y;
-		graphics.text(font, Component.literal("Text Shadow"), x, y, LABEL_COLOR);
+		graphics.text(font, Component.literal(fit("Text Shadow", right - PADDING - x)), x, y,
+				LABEL_COLOR);
 		if (overRow(mouseX, mouseY, x, right, shadowTop)) {
 			hover = "Whether the rows this mod draws carry a text shadow";
 		}
@@ -834,7 +1005,8 @@ public final class TagEditor {
 		textShadow.draw(graphics, font, config.textShadow, mouseX, mouseY);
 		y += BUTTON_HEIGHT + 4;
 
-		graphics.text(font, Component.literal("Icons"), x, y, LABEL_COLOR);
+		graphics.text(font, Component.literal(fit("Icons", right - PADDING - x)), x, y,
+				LABEL_COLOR);
 		y += font.lineHeight + 6;
 		List<Dropdown.Entry<SpogTiersConfig.IconStyle>> styles = new ArrayList<>();
 		for (SpogTiersConfig.IconStyle style : SpogTiersConfig.IconStyle.values()) {
@@ -983,8 +1155,6 @@ public final class TagEditor {
 		int room = complaint == null ? 0 : font.lineHeight + 3;
 		drawCodeRow(graphics, left, Math.max(y + room, bottom - PADDING - BUTTON_HEIGHT),
 				right, mouseX, mouseY);
-
-		// Save, Cancel and Reset are drawn where Done sits, by drawActions.
 	}
 
 	/**
@@ -1234,7 +1404,8 @@ public final class TagEditor {
 		// Clipped to the area above the footer, so scrolled content passes
 		// under it instead of drawing over the footer and the border.
 		graphics.enableScissor(left + 1, top + 1, right - 1, footer);
-		graphics.text(font, Component.literal(selected.title()), x, y, LABEL_COLOR);
+		graphics.text(font, Component.literal(fit(selected.title(), right - PADDING - x)), x, y,
+				LABEL_COLOR);
 		y += font.lineHeight + 8;
 
 		if (selected.kind == TagLayout.Kind.TIER) {
@@ -1434,7 +1605,7 @@ public final class TagEditor {
 			// The card's border, not the box inside it: the inset between
 			// the two is part of the field as far as clicking goes, and
 			// missing by two pixels reads as the box being broken.
-			boolean inside = codeBox != null
+			boolean inside = codeBox != null && !underFlyout(event.x(), event.y())
 					&& event.x() >= codeBox.left() && event.x() < codeBox.right()
 					&& event.y() >= codeBox.top() && event.y() < codeBox.bottom();
 			codeField.setFocused(inside);
@@ -1449,7 +1620,11 @@ public final class TagEditor {
 		}
 		double mouseX = event.x();
 		double mouseY = event.y();
-		for (Button button : buttons) {
+		// Over a panel drawn out above the preview, only that panel's own
+		// controls are there to be pressed.
+		boolean covered = underFlyout(mouseX, mouseY);
+		for (int i = covered ? flyoutButtons : 0; i < buttons.size(); i++) {
+			Button button = buttons.get(i);
 			if (button.clipped() && !visible(button.top(), button.bottom())) {
 				continue;
 			}
@@ -1457,6 +1632,9 @@ public final class TagEditor {
 					&& mouseY >= button.top() && mouseY < button.bottom()) {
 				return act(button.id());
 			}
+		}
+		if (covered) {
+			return false;
 		}
 		for (Hit hit : hits) {
 			if (mouseX >= hit.left() && mouseX < hit.right()
@@ -1725,7 +1903,6 @@ public final class TagEditor {
 					changed();
 				}
 			}
-			case "done" -> closer.run();
 			case "undo" -> {
 				undo();
 				changed();
@@ -2141,20 +2318,6 @@ public final class TagEditor {
 	}
 
 	/**
-	 * The session's controls, drawn where Done sits on the other tabs.
-	 *
-	 * <p>Only Done: it is the one control here that is about the screen
-	 * rather than about the tag.
-	 */
-	public void drawActions(GuiGraphicsExtractor graphics, int x, int y, int width,
-			int mouseX, int mouseY) {
-		// Done alone here, in the plain style, because it only closes: the
-		// layout is already saved by the time anyone reaches it, and the
-		// session's own controls live beside the element creator instead.
-		pushButton(graphics, "Done", x, y, width, mouseX, mouseY, "done", false);
-	}
-
-	/**
 	 * How many fixed-width buttons fit across {@code width}, at least one and
 	 * never more than {@code most}.
 	 *
@@ -2320,7 +2483,7 @@ public final class TagEditor {
 			SporeDraw.roundedFill(graphics, x - 4, y - 1, right + 4, y + height + 1,
 					SporeTheme.CONTROL_RADIUS, SporeTheme.ROW_HOVER);
 		}
-		graphics.text(font, Component.literal(label), x, y + 4, LABEL_COLOR);
+		graphics.text(font, Component.literal(fit(label, boxX - 6 - x)), x, y + 4, LABEL_COLOR);
 		SporeDraw.roundedFill(graphics, boxX, y + 2, boxX + boxWidth, y + height - 2,
 				SporeTheme.SWITCH_RADIUS, on ? ON_FILL : OFF_FILL);
 		int knob = on ? boxX + boxWidth - 10 : boxX + 2;
