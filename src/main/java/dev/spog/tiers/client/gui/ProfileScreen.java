@@ -170,6 +170,9 @@ public class ProfileScreen extends Screen {
 	private static final int EXPORT_SKIN_MIN = 90;
 	private static final int LABEL_COLOR = 0xFFB9C4D0;
 	private static final int MUTED_COLOR = 0xFF6C7683;
+	/** The "(LTM)" marker after a limited-time mode's name. */
+	private static final int LTM_COLOR = 0xFFC0C0C0;
+	private static final String LTM_MARKER = " (LTM)";
 	/** Placement runs read as pending rather than as a rank. */
 	private static final int PLACEMENT_COLOR = 0xFF7FA8C9;
 	/** A test to move up a tier. */
@@ -1922,6 +1925,10 @@ public class ProfileScreen extends Screen {
 				labelX += MODE_ICON + 3;
 			}
 			graphics.drawTextWithShadow(textRenderer, Text.literal(row.label()), labelX, textY, row.accent());
+			if (row.ltm()) {
+				graphics.drawTextWithShadow(textRenderer, Text.literal(LTM_MARKER),
+						labelX + textRenderer.getWidth(row.label()), textY, LTM_COLOR);
+			}
 
 			// Everything left of the tier column stacks leftward from here, so
 			// a row carrying both a peak and a promotion run lays them out end
@@ -1996,7 +2003,8 @@ public class ProfileScreen extends Screen {
 		int widest = LOGO_SIZE + 4 + textRenderer.getWidth(card.list().displayName()) + badgeWidth;
 
 		for (Row row : card.rows()) {
-			int label = MODE_ICON + 3 + textRenderer.getWidth(row.label());
+			int label = MODE_ICON + 3 + textRenderer.getWidth(row.label())
+					+ (row.ltm() ? textRenderer.getWidth(LTM_MARKER) : 0);
 			int value = row.placing()
 					? textRenderer.getWidth(row.run())
 					: textRenderer.getWidth(row.tier().label());
@@ -2095,7 +2103,8 @@ public class ProfileScreen extends Screen {
 
 	/**
 	 * Known gamemodes in enum order, then anything the provider added, with the
-	 * user's chosen ordering applied.
+	 * user's chosen ordering applied. Any mode the list does not declare is a
+	 * limited-time mode, marked as such on its row.
 	 */
 	private List<Row> collectRows(TierList list, PlayerTiers tiers) {
 		List<Row> rows = new ArrayList<>();
@@ -2116,7 +2125,7 @@ public class ProfileScreen extends Screen {
 				rows.add(new Row(mode.displayName(), tier, mode.accent(), mode.key(),
 						detail.peak(), detail.attainedSeconds(),
 						detail.runLabel(), detail.isPlacing(), detail.placementGames(),
-						runColor(detail)));
+						runColor(detail), !list.gamemodes().contains(mode)));
 				seen.add(mode.displayName());
 			}
 		}
@@ -2126,7 +2135,7 @@ public class ProfileScreen extends Screen {
 				rows.add(new Row(entry.getKey(), entry.getValue(), LABEL_COLOR, null,
 						detail.peak(), detail.attainedSeconds(),
 						detail.runLabel(), detail.isPlacing(), detail.placementGames(),
-						runColor(detail)));
+						runColor(detail), true));
 			}
 		}
 
@@ -2186,8 +2195,17 @@ public class ProfileScreen extends Screen {
 		return Math.min(current, row.peak().ladderOrdinal());
 	}
 
+	/**
+	 * One gamemode row.
+	 *
+	 * @param ltm a limited-time mode: one the list ranks but does not declare
+	 *            in {@link TierList#gamemodes()}. A list that adds a mode is
+	 *            usually trialling it, as PVPHQ's Creeper ladder is, so it is
+	 *            marked rather than passed off as a standing mode.
+	 */
 	private record Row(String label, Tier tier, int accent, String iconKey, Tier peak,
-			long attained, String run, boolean placing, int placementGames, int runColor) {
+			long attained, String run, boolean placing, int placementGames, int runColor,
+			boolean ltm) {
 		/** Only worth showing a peak that is actually better than the current tier. */
 		boolean showsPeak() {
 			// The one gate for every part of a peak -- the struck-through label,
