@@ -3,7 +3,6 @@ package dev.spog.tiers.client.render;
 import dev.spog.tiers.compat.NametagTweaks;
 import dev.spog.tiers.util.AboveLabel;
 import dev.spog.tiers.util.NameShift;
-import dev.spog.tiers.util.RowPadding;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.render.LightmapTextureManager;
@@ -127,19 +126,16 @@ public final class AboveLabelRenderer {
 		if (state instanceof PlayerEntityRenderState player && player.playerName != null) {
 			raise += SCORE_LIFT;
 		}
-		// Every row out to the width of the widest, when asked. The backdrop
-		// is the font's and is only as wide as the text it is given, so three
-		// rows of different lengths stack up as a ragged set of boxes. The
-		// plate itself is padded where it is set, on the render state.
-		int widest = RowPadding.widest(state.displayName, above, below);
+		// The rows come already padded out to the widest when Auto Expand is
+		// on, with the plate, where the render state is filled.
 		if (above != null) {
-			line(queue, matrices, font, RowPadding.row(above, widest), LINE_OFFSET - raise, shift,
+			line(queue, matrices, font, above, LINE_OFFSET - raise, shift,
 					seeThrough, light, background);
 		}
 		// One line below the name rather than above it, by the same pitch, so
 		// the three rows are evenly spaced whichever of them are filled.
 		if (below != null) {
-			line(queue, matrices, font, RowPadding.row(below, widest), -LINE_OFFSET - raise, shift,
+			line(queue, matrices, font, below, -LINE_OFFSET - raise, shift,
 					seeThrough, light, background);
 		}
 		matrices.pop();

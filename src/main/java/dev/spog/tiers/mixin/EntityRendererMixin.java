@@ -5,6 +5,7 @@ import dev.spog.tiers.client.TierPeek;
 import dev.spog.tiers.client.TierPeekWorld;
 import dev.spog.tiers.util.AboveLabel;
 import dev.spog.tiers.util.NameShift;
+import dev.spog.tiers.util.EssentialNameplate;
 import dev.spog.tiers.util.RowPadding;
 import dev.spog.tiers.util.TagRenderer;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
@@ -57,12 +58,20 @@ public class EntityRendererMixin {
 		state.displayName = TagRenderer.withTag(player.getUuid(), bare);
 		Text above = TagRenderer.aboveTag(player.getUuid());
 		Text below = TagRenderer.belowTag(player.getUuid());
-		// The plate is padded here rather than in LabelMixin, which only draws
-		// the two extra rows: the plate is vanilla's own and is the widest of
-		// the three more often than not, but a long row above it still left it
-		// narrower than the rows either side. NameShift is already set from the
-		// unpadded halves above, so centring is measured on the real text.
-		state.displayName = RowPadding.plate(state.displayName, above, below);
+		// Auto Expand pads all three rows here, together, out to the widest:
+		// the plate is vanilla's own and is set on the render state, and the
+		// rows AboveLabelRenderer draws are measured the same way at the same
+		// time. The plate is measured as Essential draws it, its strips and
+		// icon included, and padded by that much less, so it finishes level
+		// with the rows. NameShift is already set from the unpadded halves
+		// above, so centring is measured on the real text.
+		int essential = EssentialNameplate.plateExtra(player);
+		int widest = RowPadding.widest(state.displayName, above, below, essential);
+		if (widest > 0) {
+			state.displayName = RowPadding.pad(state.displayName, widest - essential);
+			above = RowPadding.pad(above, widest);
+			below = RowPadding.pad(below, widest);
+		}
 		AboveLabel.set(state, above);
 		AboveLabel.setBelow(state, below);
 	}
