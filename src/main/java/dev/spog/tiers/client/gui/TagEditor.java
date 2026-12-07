@@ -3,6 +3,7 @@ package dev.spog.tiers.client.gui;
 import dev.spog.spore.ui.theme.SporeDraw;
 import dev.spog.spore.ui.theme.SporeTheme;
 
+import dev.spog.tiers.client.GlyphIcons;
 import dev.spog.tiers.SpogTiersClient;
 import dev.spog.tiers.client.ClientCommands;
 import dev.spog.tiers.config.LayoutCode;
@@ -1478,8 +1479,10 @@ public final class TagEditor {
 				// A Best element has no one list to take artwork from, so its
 				// modes are drawn from whichever list ranks them.
 				TierList owner = selected.list() != null ? selected.list() : ownerOf(mode);
+				// The Tier Tagger's glyph when the icon style has one, so
+				// the choice looks the way it will on the tag.
 				modes.add(new Dropdown.Entry<>(mode, mode.displayName(),
-						ConfigScreen.modeIcon(owner, mode)));
+						ConfigScreen.modeIcon(owner, mode), null, GlyphIcons.forMode(mode)));
 			}
 			tierMode.setEntries(modes);
 			tierMode.setBounds(x, y, right - x - PADDING);
