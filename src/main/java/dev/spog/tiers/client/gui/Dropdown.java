@@ -7,6 +7,7 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.text.Text;
+import dev.spog.tiers.client.GlyphIcons;
 import net.minecraft.util.Identifier;
 
 import java.util.ArrayList;
@@ -90,9 +91,8 @@ public class Dropdown<T> {
 
 		Entry<T> entry = find(current);
 		int textX = x + 6;
-		if (entry != null && entry.icon() != null) {
-			graphics.drawTexture(RenderPipelines.GUI_TEXTURED, entry.icon(), textX, y + 3,
-					0.0f, 0.0f, ICON_SIZE, ICON_SIZE, 64, 64, 64, 64);
+		if (entry != null && entry.hasIcon()) {
+			icon(graphics, textRenderer, entry, textX, y + 3);
 			textX += ICON_SIZE + 4;
 		}
 
@@ -154,9 +154,8 @@ public class Dropdown<T> {
 			}
 
 			int textX = x + 6;
-			if (entry.icon() != null) {
-				graphics.drawTexture(RenderPipelines.GUI_TEXTURED, entry.icon(), textX, rowY + 2,
-						0.0f, 0.0f, ICON_SIZE, ICON_SIZE, 64, 64, 64, 64);
+			if (entry.hasIcon()) {
+				icon(graphics, textRenderer, entry, textX, rowY + 2);
 				textX += ICON_SIZE + 4;
 			}
 			graphics.drawTextWithShadow(textRenderer, Text.literal(
@@ -291,16 +290,35 @@ public class Dropdown<T> {
 				SporeTheme.CONTROL_RADIUS, fill, border);
 	}
 
+	/** An entry's icon: its glyph when it has one, otherwise its texture. */
+	private static void icon(DrawContext graphics, TextRenderer font, Entry<?> entry, int x, int y) {
+		if (entry.glyph() != null) {
+			GlyphIcons.draw(graphics, font, entry.glyph(), x, y, ICON_SIZE);
+		} else {
+			graphics.drawTexture(RenderPipelines.GUI_TEXTURED, entry.icon(), x, y,
+					0.0f, 0.0f, ICON_SIZE, ICON_SIZE, 64, 64, 64, 64);
+		}
+	}
+
 	/**
 	 * One row: a value, its label, an optional 64x64 icon and optional hover
-	 * text.
+	 * text. A glyph, when given, is drawn in place of the icon.
 	 *
 	 * <p>The three-argument form is the common case, for a list whose labels
 	 * speak for themselves.
 	 */
-	public record Entry<T>(T value, String label, Identifier icon, String tooltip) {
+	public record Entry<T>(T value, String label, Identifier icon, String tooltip,
+			Text glyph) {
 		public Entry(T value, String label, Identifier icon) {
-			this(value, label, icon, null);
+			this(value, label, icon, null, null);
+		}
+
+		public Entry(T value, String label, Identifier icon, String tooltip) {
+			this(value, label, icon, tooltip, null);
+		}
+
+		boolean hasIcon() {
+			return icon != null || glyph != null;
 		}
 	}
 }
