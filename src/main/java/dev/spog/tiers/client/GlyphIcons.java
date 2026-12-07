@@ -1,7 +1,10 @@
 package dev.spog.tiers.client;
 
+import dev.spog.tiers.SpogTiersClient;
 import dev.spog.tiers.config.SpogTiersConfig;
 import dev.spog.tiers.data.Gamemode;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 
@@ -89,5 +92,34 @@ public final class GlyphIcons {
 				: 0xFF000000 | glyph.colour();
 		return Component.literal(glyph.text())
 				.setStyle(Style.EMPTY.withColor(colour));
+	}
+
+	/**
+	 * The Tier Tagger's glyph for a mode under the chosen icon style, or null
+	 * when the style is Default or has no glyph for it.
+	 *
+	 * <p>The Tier Tagger editor's gamemode dropdown asks this before falling
+	 * back to a list's own artwork, so a mode looks there the way it will on
+	 * the tag. Other screens keep each list's artwork.
+	 */
+	public static Component forMode(Gamemode mode) {
+		SpogTiersConfig config = SpogTiersClient.config();
+		return config == null ? null : of(config.iconStyle, mode);
+	}
+
+	/**
+	 * Draws a glyph in a square the size of the artwork it stands in for, so a
+	 * row lays out the same whichever it shows. The glyphs are eight pixels
+	 * tall and sit centred across the square.
+	 */
+	public static void draw(GuiGraphicsExtractor graphics, Font font, Component glyph, int x, int y,
+			int size) {
+		float scale = size / 8.0f;
+		var pose = graphics.pose();
+		pose.pushMatrix();
+		pose.translate(x + (size - font.width(glyph) * scale) / 2.0f, y);
+		pose.scale(scale, scale);
+		graphics.text(font, glyph, 0, 0, 0xFFFFFFFF, false);
+		pose.popMatrix();
 	}
 }
