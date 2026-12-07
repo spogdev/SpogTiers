@@ -14,50 +14,32 @@ import net.minecraft.network.chat.MutableComponent;
  * is handed, so three rows of different lengths stack up as a ragged set of
  * boxes. Auto Expand pads the shorter ones until the three read as one plate.
  *
- * <p>Shared between the plate and the two extra rows because they are set in
- * different places -- the plate on the render state, the rows when they are
- * drawn -- and padding measured two different ways would not line up.
+ * <p>All three are padded together, when the render state is filled, so they
+ * are measured once and the same way.
  */
 public final class RowPadding {
 	private RowPadding() {
 	}
 
 	/** Whether Auto Expand is on. */
-	private static boolean wanted() {
+	public static boolean wanted() {
 		var config = SpogTiersClient.config();
 		return config != null && config.tagLayout != null && config.tagLayout.autoExpand;
 	}
 
 	/**
-	 * How much less the name line is padded when Essential is installed.
+	 * The widest of the three rows as they will be drawn, or zero when the
+	 * setting is off.
 	 *
-	 * <p>Its nameplate feature puts a backdrop strip either side of the label,
-	 * so the plate finishes wider than the text we measured and the rows either
-	 * side finish narrower. One pixel off the plate and one onto the rows is
-	 * what closes that, which was measured rather than derived -- taking two off
-	 * the plate overshot and pulled the box visibly inside the rows.
+	 * @param plateExtra how much wider than its text the plate is drawn, by
+	 *     another mod's decoration; see {@link EssentialNameplate}
 	 */
-	private static final int ESSENTIAL_STRIPS = 1;
-
-	/**
-	 * Whether Essential is installed and drawing those strips.
-	 *
-	 * <p>The id is {@code essential-container}, which is what the jar declares
-	 * -- "essential" matches nothing and would have left this silently doing
-	 * nothing at all.
-	 */
-	private static boolean essential() {
-		return net.fabricmc.loader.api.FabricLoader.getInstance()
-				.isModLoaded("essential-container");
-	}
-
-	/** The widest of the three rows, or zero when the setting is off. */
-	public static int widest(Component plate, Component above, Component below) {
+	public static int widest(Component plate, Component above, Component below, int plateExtra) {
 		if (!wanted()) {
 			return 0;
 		}
 		Font font = Minecraft.getInstance().font;
-		int widest = plate == null ? 0 : font.width(plate);
+		int widest = plate == null ? 0 : font.width(plate) + plateExtra;
 		if (above != null) {
 			widest = Math.max(widest, font.width(above));
 		}
@@ -65,37 +47,6 @@ public final class RowPadding {
 			widest = Math.max(widest, font.width(below));
 		}
 		return widest;
-	}
-
-	/**
-	 * The name plate padded to match the widest row.
-	 *
-	 * <p>Returned unchanged when the setting is off, which is also what keeps
-	 * the plate exactly as vanilla built it for anyone not using this.
-	 */
-	public static Component plate(Component plate, Component above, Component below) {
-		int width = widest(plate, above, below);
-		if (width <= 0) {
-			return plate;
-		}
-		// Padded to less than the target, because Essential's own strips make
-		// up the difference: padding it the full amount left the name line
-		// wider than the rows either side by exactly those two pixels.
-		return pad(plate, essential() ? width - ESSENTIAL_STRIPS : width);
-	}
-
-	/**
-	 * One of the two extra rows, padded to match the name line.
-	 *
-	 * <p>A pixel wider than the measured width when Essential is installed:
-	 * its strips widen the name line either side, so a row padded to the bare
-	 * text measurement finishes just inside the plate it is meant to match.
-	 */
-	public static Component row(Component row, int width) {
-		if (width <= 0) {
-			return row;
-		}
-		return pad(row, essential() ? width + 1 : width);
 	}
 
 	/**

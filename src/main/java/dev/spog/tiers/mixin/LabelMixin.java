@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.spog.tiers.compat.NametagTweaks;
 import dev.spog.tiers.util.AboveLabel;
 import dev.spog.tiers.util.NameShift;
-import dev.spog.tiers.util.RowPadding;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -136,20 +135,17 @@ public class LabelMixin {
 		if (state.scoreText != null) {
 			raise += SCORE_LIFT;
 		}
-		// Every row out to the width of the widest, when asked. The backdrop
-		// is the font's and is only as wide as the text it is given, so three
-		// rows of different lengths stack up as a ragged set of boxes. The
-		// plate itself is padded where it is set, on the render state.
-		int widest = RowPadding.widest(state.nameTag, above, below);
+		// The rows come already padded out to the widest when Auto Expand is
+		// on, with the plate, where the render state is filled.
 		if (above != null) {
-			line(collector, poseStack, font, RowPadding.row(above, widest),
+			line(collector, poseStack, font, above,
 					offset + LINE_OFFSET - raise, shift,
 					seeThrough, light, background);
 		}
 		// One line below the name rather than above it, by the same pitch, so
 		// the three rows are evenly spaced whichever of them are filled.
 		if (below != null) {
-			line(collector, poseStack, font, RowPadding.row(below, widest),
+			line(collector, poseStack, font, below,
 					offset - LINE_OFFSET - raise, shift,
 					seeThrough, light, background);
 		}
