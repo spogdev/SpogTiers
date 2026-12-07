@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.spog.tiers.compat.NametagTweaks;
 import dev.spog.tiers.util.AboveLabel;
 import dev.spog.tiers.util.NameShift;
-import dev.spog.tiers.util.RowPadding;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -126,6 +125,12 @@ public class LabelMixin {
 		// the middle row's own width includes its tiers, so a long tier on one
 		// side would otherwise push the other rows off to the side of the name.
 		float shift = nameShift(state, font);
+		// Half a pixel right when Auto Expand pads the rows and Essential is
+		// installed: its strips leave the plate a pixel short of a row on the
+		// left only, which centring alone cannot level.
+		if (dev.spog.tiers.util.RowPadding.wanted()) {
+			shift += dev.spog.tiers.util.EssentialNameplate.rowShift();
+		}
 		// The mod moves the plate by changing the y it hands the font, inside
 		// the nameplate's own renderer. Our rows go through a different path,
 		// so the same subtraction is applied here or they stay put while the
@@ -136,20 +141,17 @@ public class LabelMixin {
 		if (state.scoreText != null) {
 			raise += SCORE_LIFT;
 		}
-		// Every row out to the width of the widest, when asked. The backdrop
-		// is the font's and is only as wide as the text it is given, so three
-		// rows of different lengths stack up as a ragged set of boxes. The
-		// plate itself is padded where it is set, on the render state.
-		int widest = RowPadding.widest(state.nameTag, above, below);
+		// The rows come already padded out to the widest when Auto Expand is
+		// on, with the plate, where the render state is filled.
 		if (above != null) {
-			line(collector, poseStack, font, RowPadding.row(above, widest),
+			line(collector, poseStack, font, above,
 					offset + LINE_OFFSET - raise, shift,
 					seeThrough, light, background);
 		}
 		// One line below the name rather than above it, by the same pitch, so
 		// the three rows are evenly spaced whichever of them are filled.
 		if (below != null) {
-			line(collector, poseStack, font, RowPadding.row(below, widest),
+			line(collector, poseStack, font, below,
 					offset - LINE_OFFSET - raise, shift,
 					seeThrough, light, background);
 		}

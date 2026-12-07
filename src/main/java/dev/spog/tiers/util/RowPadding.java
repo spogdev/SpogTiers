@@ -14,27 +14,32 @@ import net.minecraft.network.chat.MutableComponent;
  * is handed, so three rows of different lengths stack up as a ragged set of
  * boxes. Auto Expand pads the shorter ones until the three read as one plate.
  *
- * <p>Shared between the plate and the two extra rows because they are set in
- * different places -- the plate on the render state, the rows when they are
- * drawn -- and padding measured two different ways would not line up.
+ * <p>All three are padded together, when the render state is filled, so they
+ * are measured once and the same way.
  */
 public final class RowPadding {
 	private RowPadding() {
 	}
 
 	/** Whether Auto Expand is on. */
-	private static boolean wanted() {
+	public static boolean wanted() {
 		var config = SpogTiersClient.config();
 		return config != null && config.tagLayout != null && config.tagLayout.autoExpand;
 	}
 
-	/** The widest of the three rows, or zero when the setting is off. */
-	public static int widest(Component plate, Component above, Component below) {
+	/**
+	 * The widest of the three rows as they will be drawn, or zero when the
+	 * setting is off.
+	 *
+	 * @param plateExtra how much wider than its text the plate is drawn, by
+	 *     another mod's decoration; see {@link EssentialNameplate}
+	 */
+	public static int widest(Component plate, Component above, Component below, int plateExtra) {
 		if (!wanted()) {
 			return 0;
 		}
 		Font font = Minecraft.getInstance().font;
-		int widest = plate == null ? 0 : font.width(plate);
+		int widest = plate == null ? 0 : font.width(plate) + plateExtra;
 		if (above != null) {
 			widest = Math.max(widest, font.width(above));
 		}
@@ -42,31 +47,6 @@ public final class RowPadding {
 			widest = Math.max(widest, font.width(below));
 		}
 		return widest;
-	}
-
-	/**
-	 * The name plate padded to match the widest row.
-	 *
-	 * <p>Returned unchanged when the setting is off, which is also what keeps
-	 * the plate exactly as vanilla built it for anyone not using this.
-	 */
-	public static Component plate(Component plate, Component above, Component below) {
-		int width = widest(plate, above, below);
-		if (width <= 0) {
-			return plate;
-		}
-		// The full width with Essential installed too: it pads every row with
-		// a backdrop by the same strip either side, not only the plate, so
-		// the rows finish level without allowing for it.
-		return pad(plate, width);
-	}
-
-	/** One of the two extra rows, padded to match the name line. */
-	public static Component row(Component row, int width) {
-		if (width <= 0) {
-			return row;
-		}
-		return pad(row, width);
 	}
 
 	/**
