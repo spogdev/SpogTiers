@@ -81,6 +81,12 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 		context.getInput().setCursorPos(796, 240);
 		context.waitTicks(5);
 		context.takeScreenshot("spogtiers-nametag-folded-right");
+		// At this scale the tab row is wider than the panel: the wheel over it
+		// scrolls it sideways to the tabs cut off on the right.
+		context.getInput().setCursorPos(427, 40);
+		context.getInput().scroll(-10);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-tabs-scrolled");
 		context.runOnClient(client -> {
 			client.options.getGuiScale().setValue(1);
 			client.onResolutionChanged();
