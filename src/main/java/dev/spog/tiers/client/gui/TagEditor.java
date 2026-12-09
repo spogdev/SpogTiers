@@ -774,7 +774,7 @@ public final class TagEditor {
 		filled(graphics, x, y, x + width, y + BUTTON_HEIGHT, PANEL_FILL);
 		outline(graphics, x, y, x + width, y + BUTTON_HEIGHT,
 				focused ? ACCENT : PANEL_BORDER);
-		codeField.extractWidgetRenderState(graphics, mouseX, mouseY, 0.0f);
+		codeField.extractWidgetRenderState(graphics);
 		codeBox = new Button("code", x, y, x + width, y + BUTTON_HEIGHT, true);
 	}
 
@@ -786,7 +786,7 @@ public final class TagEditor {
 	/** The name box, when one is on screen, so the screen can drive it. */
 	public EditBox nameField() {
 		return selected != null && selected.kind == TagLayout.Kind.NAME
-				&& nameField != null && nameField.visible ? nameField : null;
+				&& nameField != null && nameField.isVisible() ? nameField : null;
 	}
 
 	/**
@@ -1546,8 +1546,8 @@ public final class TagEditor {
 		}
 		drawScrollHint(graphics, right, top, footer, scroll, scrollMax);
 
-		if (nameField != null && nameField.visible) {
-			nameField.extractWidgetRenderState(graphics, mouseX, mouseY, 0.0f);
+		if (nameField != null && nameField.isVisible()) {
+			nameField.extractWidgetRenderState(graphics);
 		}
 
 		// The footer, and delete pinned to its right. Drawn after the content

@@ -17,9 +17,8 @@ import dev.spog.tiers.SpogTiers;
 import dev.spog.tiers.client.gui.ProfileScreen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 
 import java.net.URI;
@@ -82,20 +81,20 @@ public final class ClientCommands {
 	 * client builds is only ever used for parsing and suggestions, so the node
 	 * registered here carries suggestions and an inert executor.
 	 */
-	public static void register(CommandDispatcher<ClientSuggestionProvider> dispatcher) {
+	public static void register(CommandDispatcher<SuggestionContext> dispatcher) {
 		if (dispatcher == null) {
 			return;
 		}
 
-		SuggestionProvider<ClientSuggestionProvider> players = (context, builder) ->
-				SharedSuggestionProvider.suggest(
-						context.getSource().getOnlinePlayerNames(), builder);
+		SuggestionProvider<SuggestionContext> players = (context, builder) ->
+				SuggestionContext.suggest(
+						context.getSource().onlinePlayerNames(), builder);
 
 		for (String prefix : PREFIXES) {
-			dispatcher.register(LiteralArgumentBuilder.<ClientSuggestionProvider>literal(prefix)
+			dispatcher.register(LiteralArgumentBuilder.<SuggestionContext>literal(prefix)
 					.executes(context -> 0)
 					.then(RequiredArgumentBuilder
-							.<ClientSuggestionProvider, String>argument("player", StringArgumentType.word())
+							.<SuggestionContext, String>argument("player", StringArgumentType.word())
 							.suggests(players)
 							.executes(context -> 0)));
 		}

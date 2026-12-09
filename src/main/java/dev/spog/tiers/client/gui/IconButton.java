@@ -52,8 +52,7 @@ public class IconButton extends AbstractButton {
 	}
 
 	@Override
-	protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-			float partialTick) {
+	protected void extractContents(GuiGraphicsExtractor graphics) {
 		int left = getX();
 		int top = getY();
 		int right = left + width;

@@ -5,7 +5,7 @@ import dev.spog.spore.ui.theme.SporeTheme;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import dev.spog.tiers.client.GlyphIcons;
 import net.minecraft.resources.Identifier;
@@ -294,7 +294,7 @@ public class Dropdown<T> {
 		if (entry.glyph() != null) {
 			GlyphIcons.draw(graphics, font, entry.glyph(), x, y, ICON_SIZE);
 		} else {
-			graphics.blit(RenderPipelines.GUI_TEXTURED, entry.icon(), x, y,
+			graphics.blit(GuiPipeline.TEXTURED, entry.icon(), x, y,
 					0.0f, 0.0f, ICON_SIZE, ICON_SIZE, 64, 64, 64, 64);
 		}
 	}

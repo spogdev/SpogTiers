@@ -110,11 +110,14 @@ public class AnimatedSkinWidget extends PlayerSkinWidget {
 	}
 
 	@Override
-	public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		elapsed += partialTick / 20.0f;
+	public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+		// The frame's time no longer comes with the call: the ticks since the
+		// last frame are what the screen was handed before 26.4.
+		elapsed += net.minecraft.client.Minecraft.getInstance().getDeltaTracker()
+				.getRealtimeDeltaTicks() / 20.0f;
 		animate();
 		if (!drawPosed(graphics)) {
-			super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
+			super.extractWidgetRenderState(graphics);
 		}
 	}
 

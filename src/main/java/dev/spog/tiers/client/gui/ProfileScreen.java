@@ -1,5 +1,7 @@
 package dev.spog.tiers.client.gui;
 
+import dev.spog.tiers.mixin.GuiGraphicsPointer;
+
 import dev.spog.spore.ui.theme.SporeDraw;
 import dev.spog.spore.ui.theme.SporeTheme;
 
@@ -29,7 +31,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -446,18 +448,34 @@ public class ProfileScreen extends Screen {
 	 * <p>The pose is scaled so that one unit of the layout below is one unit
 	 * of this screen's pixels rather than the game's, and the mouse is brought
 	 * into the same space, so a hover lands where it looks like it should.
+	 *
+	 * <p>The pointer rides on the graphics, which the widgets read for their
+	 * own hovers, so it is moved into this screen's space there too for the
+	 * length of the frame.
 	 */
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 		float factor = scaleFactor();
 		if (factor == 1.0f) {
-			drawScreen(graphics, mouseX, mouseY, partialTick);
+			drawScreen(graphics, mouseX, mouseY);
 			return;
 		}
+		GuiGraphicsPointer pointer = (GuiGraphicsPointer) graphics;
+		int localX = mouseX < 0 ? mouseX : toLocalX(mouseX);
+		int localY = mouseY < 0 ? mouseY : toLocalY(mouseY);
+		pointer.spogtiers$setMouseX(localX);
+		pointer.spogtiers$setMouseY(localY);
 		graphics.pose().pushMatrix();
 		graphics.pose().scale(factor, factor);
-		drawScreen(graphics, toLocalX(mouseX), toLocalY(mouseY), partialTick);
-		graphics.pose().popMatrix();
+		try {
+			drawScreen(graphics, localX, localY);
+		} finally {
+			graphics.pose().popMatrix();
+			pointer.spogtiers$setMouseX(mouseX);
+			pointer.spogtiers$setMouseY(mouseY);
+		}
 	}
 
 	/** The mouse's x in this screen's own space. */
@@ -470,7 +488,7 @@ public class ProfileScreen extends Screen {
 		return (int) Math.round(mouseY / scaleFactor());
 	}
 
-	private void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	private void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 		// NB: the blurred background is drawn for us by the framework, which
 		// calls extractBackground immediately before this method. Blurring again
 		// here throws "Can only blur once per frame".
@@ -503,9 +521,9 @@ public class ProfileScreen extends Screen {
 		if (exporting) {
 			// The skin model is a widget, so it has to render for the picture
 			// to contain it -- but the buttons must not.
-			closeButton.visible = false;
-			copyButton.visible = false;
-			refreshButton.visible = false;
+			closeButton.setVisible(false);
+			copyButton.setVisible(false);
+			refreshButton.setVisible(false);
 			// Centre the model in the shortened panel; without this it stays
 			// where the taller on-screen layout put it and leaves a gap
 			// underneath.
@@ -517,17 +535,17 @@ public class ProfileScreen extends Screen {
 				skinWidget.setHeight(fitted);
 				skinWidget.setY(skinTopLimit + Math.max(0, (band - fitted) / 2));
 			}
-			super.extractRenderState(graphics, -1, -1, partialTick);
+			graphics.extractWithoutMouse(() -> super.extractRenderState(graphics));
 			if (skinWidget != null) {
 				skinWidget.setHeight(skinModelHeight);
 				skinWidget.setY(skinScreenY);
 			}
-			closeButton.visible = true;
+			closeButton.setVisible(true);
 			// Back to whatever the option says, not unconditionally on: the
 			// export hid it along with the rest of the row, and forcing it
 			// back would put a disabled button on screen.
-			copyButton.visible = copyShown();
-			refreshButton.visible = true;
+			copyButton.setVisible(copyShown());
+			refreshButton.setVisible(true);
 			// Now that the stripped-down frame has been laid out, the panel
 			// and the cards are at their exported sizes and can be measured.
 			int right = Math.max(MARGIN + profileWidth(), cardsRight);
@@ -544,7 +562,7 @@ public class ProfileScreen extends Screen {
 
 		// Widgets (the skin model included) render after our fills, so they are
 		// not painted over.
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 
 		// After the widgets so the row is not painted over by the model.
 		measureSkinTiles();
@@ -559,7 +577,7 @@ public class ProfileScreen extends Screen {
 		// visible is checked too: isMouseOver is a bounds test, and a hidden
 		// Copy button still covers its old corner of the row -- which Close
 		// now occupies, so without this it would show Copy's tooltip.
-		if (copyButton != null && copyButton.visible
+		if (copyButton != null && copyButton.isVisible()
 				&& copyButton.isMouseOver(mouseX, mouseY)) {
 			drawLabelTooltip(graphics, "Copy", mouseX, mouseY);
 		} else if (refreshButton != null && refreshButton.isMouseOver(mouseX, mouseY)) {
@@ -1055,7 +1073,7 @@ public class ProfileScreen extends Screen {
 			int row = menu.rowAt(event.x(), event.y());
 			if (row >= 0) {
 				Minecraft.getInstance().getSoundManager().play(
-						SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+						SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
 				runTileMenu(menu, row);
 			}
 			return true;
@@ -1071,7 +1089,7 @@ public class ProfileScreen extends Screen {
 			if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
 				openTileMenu(tile.entry(), event.x(), event.y());
 				Minecraft.getInstance().getSoundManager().play(
-						SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+						SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
 				return true;
 			}
 			PlayerSkin picked = SkinTextures.ready(tile.entry());
@@ -1082,7 +1100,7 @@ public class ProfileScreen extends Screen {
 			// pinning it, so the model goes back to following the live lookup.
 			chosenSkin = tile.entry().active() ? null : picked;
 			Minecraft.getInstance().getSoundManager().play(
-					SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+					SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
 			return true;
 		}
 		return super.mouseClicked(event, doubled);
@@ -1100,7 +1118,7 @@ public class ProfileScreen extends Screen {
 		}
 		Minecraft.getInstance().keyboardHandler.setClipboard(text);
 		Minecraft.getInstance().getSoundManager().play(
-				SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+				SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
 		return true;
 	}
 
@@ -1580,9 +1598,9 @@ public class ProfileScreen extends Screen {
 
 	/** A tile's face: the head and then the hat, from that skin's own sheet. */
 	private void drawTileFace(GuiGraphicsExtractor graphics, PlayerSkin worn, int x, int y) {
-		graphics.blit(RenderPipelines.GUI_TEXTURED, worn.body().texturePath(),
+		graphics.blit(GuiPipeline.TEXTURED, worn.body().texturePath(),
 				x, y, 8.0f, 8.0f, TILE_SIZE, TILE_SIZE, 8, 8, 64, 64);
-		graphics.blit(RenderPipelines.GUI_TEXTURED, worn.body().texturePath(),
+		graphics.blit(GuiPipeline.TEXTURED, worn.body().texturePath(),
 				x, y, 40.0f, 8.0f, TILE_SIZE, TILE_SIZE, 8, 8, 64, 64);
 	}
 
@@ -1601,9 +1619,9 @@ public class ProfileScreen extends Screen {
 		if (resolved == null) {
 			return;
 		}
-		graphics.blit(RenderPipelines.GUI_TEXTURED, resolved.body().texturePath(),
+		graphics.blit(GuiPipeline.TEXTURED, resolved.body().texturePath(),
 				x, y, 8.0f, 8.0f, FACE_SIZE, FACE_SIZE, 8, 8, 64, 64);
-		graphics.blit(RenderPipelines.GUI_TEXTURED, resolved.body().texturePath(),
+		graphics.blit(GuiPipeline.TEXTURED, resolved.body().texturePath(),
 				x, y, 40.0f, 8.0f, FACE_SIZE, FACE_SIZE, 8, 8, 64, 64);
 	}
 
@@ -1865,7 +1883,7 @@ public class ProfileScreen extends Screen {
 
 		Identifier logo = Identifier.fromNamespaceAndPath(
 				SpogTiers.MOD_ID, card.list().logoPath());
-		graphics.blit(RenderPipelines.GUI_TEXTURED, logo,
+		graphics.blit(GuiPipeline.TEXTURED, logo,
 				headerX, textY + (font.lineHeight - LOGO_SIZE) / 2 - 2,
 				0.0f, 0.0f, LOGO_SIZE, LOGO_SIZE, 64, 64, 64, 64);
 		graphics.text(font, Component.literal(title),
@@ -1918,7 +1936,7 @@ public class ProfileScreen extends Screen {
 			// chequer across the row.
 			if (row.iconKey() != null && hasIcon(card.list(), row.iconKey())) {
 				Identifier icon = rowIcon(card.list(), row.iconKey());
-				graphics.blit(RenderPipelines.GUI_TEXTURED, icon,
+				graphics.blit(GuiPipeline.TEXTURED, icon,
 						textX, textY - 2, 0.0f, 0.0f,
 						MODE_ICON, MODE_ICON, 64, 64, 64, 64);
 				labelX += MODE_ICON + 3;
@@ -2492,7 +2510,7 @@ public class ProfileScreen extends Screen {
 
 		// Set here rather than in init: the option can be changed while the
 		// screen is open, and this runs every frame.
-		copyButton.visible = copyShown;
+		copyButton.setVisible(copyShown);
 		copyButton.active = copyShown;
 	}
 

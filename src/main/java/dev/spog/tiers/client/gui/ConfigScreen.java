@@ -20,7 +20,7 @@ import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -487,7 +487,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 			body.highlightRow();
 		}
 		drawCaret(body, body.x() + 2, rowY + 2, open);
-		body.graphics().blit(RenderPipelines.GUI_TEXTURED, logoOf(list),
+		body.graphics().blit(GuiPipeline.TEXTURED, logoOf(list),
 				body.x() + CARET_WIDTH, rowY - 3, 0.0f, 0.0f,
 				LOGO_SIZE, LOGO_SIZE, 64, 64, 64, 64);
 		body.graphics().text(body.font(), Component.literal(list.displayName()),
@@ -534,7 +534,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 			body.highlightRow();
 		}
 		int x = body.x() + MODE_INDENT;
-		body.graphics().blit(RenderPipelines.GUI_TEXTURED,
+		body.graphics().blit(GuiPipeline.TEXTURED,
 				modeIcon(list, mode),
 				x, rowY - 3, 0.0f, 0.0f,
 				LOGO_SIZE, LOGO_SIZE, 64, 64, 64, 64);
@@ -683,7 +683,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		if (body.rowHovered()) {
 			body.highlightRow();
 		}
-		body.graphics().blit(RenderPipelines.GUI_TEXTURED,
+		body.graphics().blit(GuiPipeline.TEXTURED,
 				modeIcon(TierList.SUBTIERS, Gamemode.HOLE),
 				body.x() + CARET_WIDTH, rowY - 3, 0.0f, 0.0f,
 				LOGO_SIZE, LOGO_SIZE, 64, 64, 64, 64);

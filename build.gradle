@@ -208,3 +208,11 @@ dependencies {
 	// loader's, which fails at startup rather than at compile time.
 	modGametestImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 }
+
+// The game test runs on OpenGL. On 26.4's Vulkan backend, growing the window
+// loses the GPU device ("VK_ERROR_DEVICE_LOST" in the GUI pass after blur),
+// on the vanilla title screen as much as on ours, and the test resizes the
+// window to check the narrow layout.
+loom.runs.matching { it.name == 'clientGameTest' }.configureEach {
+	programArgs '--graphicsBackend', 'opengl'
+}

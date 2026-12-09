@@ -3,18 +3,20 @@
 	"package": "dev.spog.tiers.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"PlayerTabOverlayMixin",
+		"ChatComponentMixin",
+		"ClientCommandsMixin",
+		"ClientPacketListenerMixin",
+		"CommandBoxAccessor",
 		"EntityRendererMixin",
+		"GuiGraphicsPointer",
+		"HudMixin",
 		"LabelMixin",
 		"NameTagFeatureRendererMixin",
-		"TextDisplayMixin",
-		"TextDisplayAboveMixin",
-		"ClientPacketListenerMixin",
-		"ClientCommandsMixin",
-		"ChatComponentMixin",
+		"OptionsAccessor",
 		"OptionsMixin",
-		"HudMixin",
-		"OptionsAccessor"
+		"PlayerTabOverlayMixin",
+		"TextDisplayAboveMixin",
+		"TextDisplayMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
