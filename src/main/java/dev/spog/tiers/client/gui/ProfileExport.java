@@ -39,8 +39,13 @@ public final class ProfileExport {
 	 *
 	 * <p>Coordinates are in GUI space; the framebuffer is larger by the GUI
 	 * scale, so they are scaled up before cropping.
+	 *
+	 * <p>{@code onDone} runs once the pixels are read, worked or not;
+	 * {@code onCopied} only once the picture is on the clipboard, and on the
+	 * worker thread that put it there.
 	 */
-	public static void copy(int guiX, int guiY, int guiWidth, int guiHeight, Runnable onDone) {
+	public static void copy(int guiX, int guiY, int guiWidth, int guiHeight, Runnable onDone,
+			Runnable onCopied) {
 		Minecraft client = Minecraft.getInstance();
 		// 26.2 moved the main render target off Minecraft onto GameRenderer.
 		RenderTarget target = client.gameRenderer.mainRenderTarget();
@@ -66,7 +71,11 @@ public final class ProfileExport {
 
 			if (cropped != null) {
 				BufferedImage finished = cropped;
-				Thread worker = new Thread(() -> setClipboard(finished),
+				Thread worker = new Thread(() -> {
+					if (setClipboard(finished)) {
+						onCopied.run();
+					}
+				},
 						"SpogTiers Clipboard");
 				worker.setDaemon(true);
 				worker.start();
@@ -137,15 +146,17 @@ public final class ProfileExport {
 	 * <p>Encoding a PNG needs no display, so the picture is written to a
 	 * temporary file and the platform's own clipboard tool is asked to put it
 	 * on the clipboard.
+	 *
+	 * @return whether the picture reached the clipboard
 	 */
-	private static void setClipboard(BufferedImage image) {
+	private static boolean setClipboard(BufferedImage image) {
 		// Windows can be done in-process. Spawning PowerShell cost about a
 		// second and a half -- roughly a second of that is the shell starting
 		// up and half a second loading System.Windows.Forms -- against about a
 		// tenth of a second calling the clipboard API directly.
 		if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")
 				&& WindowsClipboard.put(image)) {
-			return;
+			return true;
 		}
 
 		Path file = null;
@@ -153,13 +164,13 @@ public final class ProfileExport {
 			file = Files.createTempFile("spogtiers-profile", ".png");
 			if (!ImageIO.write(image, "png", file.toFile())) {
 				SpogTiers.LOGGER.warn("No PNG encoder available");
-				return;
+				return false;
 			}
 
 			List<String> command = clipboardCommand(file);
 			if (command == null) {
 				SpogTiers.LOGGER.warn("No clipboard tool for this platform");
-				return;
+				return false;
 			}
 
 			Process process = new ProcessBuilder(command)
@@ -168,16 +179,19 @@ public final class ProfileExport {
 			if (!process.waitFor(15, TimeUnit.SECONDS)) {
 				process.destroyForcibly();
 				SpogTiers.LOGGER.warn("Clipboard tool timed out");
-				return;
+				return false;
 			}
 			if (process.exitValue() != 0) {
 				String output = new String(process.getInputStream().readAllBytes(),
 						StandardCharsets.UTF_8).trim();
 				SpogTiers.LOGGER.warn("Clipboard tool failed ({}): {}",
 						process.exitValue(), output);
+				return false;
 			}
+			return true;
 		} catch (Exception e) {
 			SpogTiers.LOGGER.warn("Could not reach the clipboard", e);
+			return false;
 		} finally {
 			// The tool has read the file by the time it exits; on Windows the
 			// clipboard keeps its own copy, so this is safe to remove.

@@ -1,6 +1,7 @@
 package dev.spog.tiers.test;
 
 import dev.spog.tiers.client.gui.ConfigScreen;
+import dev.spog.tiers.client.gui.CopyToast;
 import dev.spog.tiers.data.Gamemode;
 import dev.spog.tiers.data.TierList;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -113,6 +114,10 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 		context.getInput().scroll(-10);
 		context.waitTicks(5);
 		context.takeScreenshot("spogtiers-tabs-scrolled");
+		// The toast a copy from the profile raises, shown over the config screen.
+		context.runOnClient(client -> CopyToast.show("Username: _Spog"));
+		context.waitTicks(20);
+		context.takeScreenshot("spogtiers-copy-toast");
 		context.runOnClient(client -> {
 			client.options.guiScale().set(1);
 			client.resizeGui();

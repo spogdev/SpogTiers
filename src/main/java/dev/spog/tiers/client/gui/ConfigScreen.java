@@ -258,6 +258,14 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 					config.updateToast = value;
 					config.save();
 				});
+
+		body.toggle("Copy Toast", config.copyToast,
+				"Show a toast when the profile copies a name, a Discord handle, "
+						+ "the profile image or a skin file",
+				value -> {
+					config.copyToast = value;
+					config.save();
+				});
 	}
 
 	/**
