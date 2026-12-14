@@ -202,9 +202,11 @@ public class SpogTiersConfig {
 	/**
 	 * Which artwork a tier's icon is drawn from.
 	 *
-	 * <p>Each tierlist ships its own icons and those are the default. The other
-	 * two are one shared set of font glyphs, which covers the modes the
-	 * tierlists share and leaves the rest on their own artwork.
+	 * <p>Each tierlist ships its own icons and those are the default. Lunar and
+	 * Classic are one shared set of font glyphs, which covers the modes the
+	 * tierlists share and leaves the rest on their own artwork. The rest take
+	 * one tierlist's artwork for every mode it has an icon for, whichever list
+	 * the tier came from.
 	 */
 	public IconStyle iconStyle = IconStyle.DEFAULT;
 
@@ -377,14 +379,35 @@ public class SpogTiersConfig {
 		DEFAULT("Default", "Default icons for each tierlist"),
 		LUNAR("Lunar", "Use icons design from lunar client replacing all the "
 				+ "gamemodes that are compatible"),
-		CLASSIC("Classic", "Use classic icons from the PvPTiers tiertagger");
+		CLASSIC("Classic", "Use classic icons from the PvPTiers tiertagger"),
+		MCTIERS(TierList.MCTIERS),
+		PVPTIERS(TierList.PVPTIERS),
+		SUBTIERS(TierList.SUBTIERS),
+		PVPHQ(TierList.PVPHQ),
+		MCPVP(TierList.MCPVP),
+		CATPVP(TierList.CATPVP);
 
 		private final String title;
 		private final String description;
+		private final TierList source;
 
 		IconStyle(String title, String description) {
 			this.title = title;
 			this.description = description;
+			this.source = null;
+		}
+
+		/** One tierlist's artwork, standing in for every list's where it has the mode. */
+		IconStyle(TierList source) {
+			this.title = source.displayName();
+			this.description = "Use " + source.displayName() + " icons for every gamemode "
+					+ source.displayName() + " has, on every tierlist";
+			this.source = source;
+		}
+
+		/** The tierlist whose artwork this style uses, or null for the others. */
+		public TierList source() {
+			return source;
 		}
 
 		public String title() {
