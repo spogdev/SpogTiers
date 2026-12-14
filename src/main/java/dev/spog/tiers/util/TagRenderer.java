@@ -707,7 +707,12 @@ public final class TagRenderer {
 		}
 		// Hole PvP shows a netherite pickaxe in game; its shield logo is
 		// what the settings show.
-		return mode == Gamemode.HOLE ? ModeIcons.holePickaxe() : ModeIcons.of(list, mode.key());
+		if (mode == Gamemode.HOLE) {
+			return ModeIcons.holePickaxe();
+		}
+		// A tierlist's style takes that list's artwork wherever it has the
+		// mode, and leaves the rest on the list the tier came from.
+		return ModeIcons.of(ModeIcons.artworkList(list, mode), mode.key());
 	}
 
 	/**
