@@ -1,6 +1,9 @@
 package dev.spog.tiers.client;
 
 import dev.spog.tiers.SpogTiers;
+import dev.spog.tiers.SpogTiersClient;
+import dev.spog.tiers.config.SpogTiersConfig;
+import dev.spog.tiers.data.Gamemode;
 import dev.spog.tiers.data.TierList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
@@ -93,6 +96,21 @@ public final class ModeIcons {
 		}
 		return Component.literal(Character.toString(codepoint))
 				.setStyle(Style.EMPTY.withFont(FONT));
+	}
+
+	/**
+	 * The list whose artwork a mode is drawn with: the one the icon style
+	 * names when it has an icon for the mode, otherwise the list the tier came
+	 * from.
+	 */
+	public static TierList artworkList(TierList list, Gamemode mode) {
+		SpogTiersConfig config = SpogTiersClient.config();
+		TierList source = config == null || config.iconStyle == null
+				? null : config.iconStyle.source();
+		if (source != null && mode != null && codepointOf(source, mode.key()) >= 0) {
+			return source;
+		}
+		return list;
 	}
 
 	/** Hole PvP's icon on a nametag. */
