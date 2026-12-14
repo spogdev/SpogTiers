@@ -1,6 +1,8 @@
 package dev.spog.tiers.test;
 
 import dev.spog.tiers.client.gui.ConfigScreen;
+import dev.spog.tiers.data.Gamemode;
+import dev.spog.tiers.data.TierList;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -23,6 +25,12 @@ import java.util.Locale;
  * screenshots catches.
  */
 public class ConfigScreenGameTest implements FabricClientGameTest {
+	private static void check(boolean ok, String what) {
+		if (!ok) {
+			throw new AssertionError(what);
+		}
+	}
+
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		// Built on the client thread: the constructor reaches
@@ -42,6 +50,24 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 			client.resizeGui();
 		});
 		context.waitTicks(5);
+
+		// A tierlist icon style takes that list's artwork wherever it has the
+		// mode, and leaves a mode it lacks on the list the tier came from.
+		context.runOnClient(client -> {
+			var config = dev.spog.tiers.SpogTiersClient.config();
+			var before = config.iconStyle;
+			config.iconStyle = dev.spog.tiers.config.SpogTiersConfig.IconStyle.MCTIERS;
+			try {
+				check(dev.spog.tiers.client.ModeIcons.artworkList(TierList.PVPTIERS,
+						Gamemode.SWORD) == TierList.MCTIERS, "MCTiers sword on PvPTiers");
+				check(dev.spog.tiers.client.ModeIcons.artworkList(TierList.MCPVP,
+						Gamemode.NETH_POT) == TierList.MCTIERS, "MCTiers neth pot on MCPvP");
+				check(dev.spog.tiers.client.ModeIcons.artworkList(TierList.SUBTIERS,
+						Gamemode.BED) == TierList.SUBTIERS, "SubTiers bed kept");
+			} finally {
+				config.iconStyle = before;
+			}
+		});
 
 		for (ConfigScreen.Tab tab : ConfigScreen.Tab.values()) {
 			context.runOnClient(client -> screen.openTabForTest(tab));
