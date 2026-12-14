@@ -3,6 +3,7 @@ package dev.spog.tiers.client.gui;
 import dev.spog.spore.ui.theme.SporeDraw;
 import dev.spog.spore.ui.theme.SporeTheme;
 
+import dev.spog.tiers.SpogTiers;
 import dev.spog.tiers.client.GlyphIcons;
 import dev.spog.tiers.client.ModeIcons;
 import dev.spog.tiers.SpogTiersClient;
@@ -20,6 +21,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -1140,10 +1142,11 @@ public final class TagEditor {
 		// pixels wide, and the three of them ran off its right-hand edge, so
 		// they wrap onto rows of their own -- as many to a row as there is
 		// room for.
-		int narrow = 56;
+		// Square, the plus's size, each an icon in its own colour rather than
+		// a word.
+		int narrow = addSize;
 		int gap = 6;
 		int barX = addX + addSize + gap * 2;
-		String[] labels = {"Undo", "Reset", "Revert"};
 		String[] ids = {"undo", "reset", "revert"};
 		Tint[] tints = {BLUE, AMBER, RED};
 		String[] explains = {
@@ -1151,26 +1154,26 @@ public final class TagEditor {
 			"Resets the tag to default settings",
 			"Rolls back all changes done in this editing session",
 		};
-		int perRow = fitPerRow(right - PADDING - barX, narrow, gap, labels.length);
-		if (perRow < labels.length) {
+		int perRow = fitPerRow(right - PADDING - barX, narrow, gap, ids.length);
+		if (perRow < ids.length) {
 			// Below the creator rather than beside it, where the whole width
 			// of the column is theirs instead of what the plus left over.
 			barX = left + PADDING;
 			y += ROW_HEIGHT + 4;
-			perRow = fitPerRow(right - PADDING - barX, narrow, gap, labels.length);
+			perRow = fitPerRow(right - PADDING - barX, narrow, gap, ids.length);
 		}
 
 		// Against the pane's right edge, each row on its own: the buttons end
 		// where the preview above them does rather than trailing the plus.
-		for (int i = 0; i < labels.length; i++) {
+		for (int i = 0; i < ids.length; i++) {
 			int rowStart = i / perRow * perRow;
-			int inRow = Math.min(perRow, labels.length - rowStart);
+			int inRow = Math.min(perRow, ids.length - rowStart);
 			int rowX = right - PADDING - inRow * narrow - (inRow - 1) * gap;
-			colouredButton(graphics, labels[i], rowX + (i - rowStart) * (narrow + gap),
+			iconButton(graphics, rowX + (i - rowStart) * (narrow + gap),
 					y + i / perRow * (ROW_HEIGHT + 4), narrow, mouseX, mouseY, ids[i],
 					tints[i], explains[i]);
 		}
-		y += (labels.length - 1) / perRow * (ROW_HEIGHT + 4);
+		y += (ids.length - 1) / perRow * (ROW_HEIGHT + 4);
 		y += ROW_HEIGHT + 6;
 
 		// Sharing is pinned to the foot of the pane rather than following the
@@ -2417,6 +2420,33 @@ public final class TagEditor {
 
 
 
+
+	/** The side of the icons the square editor buttons carry. */
+	private static final int BUTTON_ICON = 16;
+
+	/**
+	 * A square button carrying an icon instead of a word, the icon drawn in
+	 * the colour a label on the same tint would be.
+	 *
+	 * <p>The icon is {@code textures/gui/editor/<id>.png}: white artwork,
+	 * tinted as it is drawn, so the one file serves any colour.
+	 */
+	private void iconButton(GuiGraphicsExtractor graphics, int x, int y, int size, int mouseX,
+			int mouseY, String id, Tint tint, String explains) {
+		boolean hovered = mouseX >= x && mouseX < x + size
+				&& mouseY >= y && mouseY < y + size;
+		filled(graphics, x, y, x + size, y + size, hovered ? tint.hovered() : tint.fill());
+		outline(graphics, x, y, x + size, y + size, hovered ? tint.text() : tint.border());
+		int inset = (size - BUTTON_ICON) / 2;
+		graphics.blit(GuiPipeline.TEXTURED,
+				Identifier.fromNamespaceAndPath(SpogTiers.MOD_ID, "textures/gui/editor/" + id + ".png"),
+				x + inset, y + inset, 0.0f, 0.0f, BUTTON_ICON, BUTTON_ICON,
+				BUTTON_ICON, BUTTON_ICON, tint.text());
+		buttons.add(new Button(id, x, y, x + size, y + size, true));
+		if (hovered && explains != null) {
+			hoverButton = new Explained(explains, tint);
+		}
+	}
 
 	/** A small square choice, lit when it is the current one. */
 	private void pill(GuiGraphicsExtractor graphics, String label, int x, int y, int size,
