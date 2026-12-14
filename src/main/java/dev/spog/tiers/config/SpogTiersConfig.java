@@ -770,6 +770,12 @@ public class SpogTiersConfig {
 	 */
 	public boolean updateToast = true;
 
+	/**
+	 * Show a toast when the profile copies something: the name, the linked
+	 * Discord handle, the profile as a picture or a past skin's file.
+	 */
+	public boolean copyToast = true;
+
 	private static Map<TierList, Boolean> defaultLists() {
 		Map<TierList, Boolean> map = new EnumMap<>(TierList.class);
 		for (TierList list : TierList.values()) {

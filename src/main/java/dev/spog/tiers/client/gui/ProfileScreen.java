@@ -1041,12 +1041,12 @@ public class ProfileScreen extends Screen {
 		// a typo costs a failed lookup.
 		if (within(event.x(), event.y(), nameCopyLeft, nameCopyTop,
 				nameCopyRight, nameCopyBottom)) {
-			return copyToClipboard(playerName);
+			return copyToClipboard(playerName, "Username");
 		}
 		if (within(event.x(), event.y(), discordCopyLeft, discordCopyTop,
 				discordCopyRight, discordCopyBottom)) {
 			DiscordAccount account = discordAccount();
-			return account != null && copyToClipboard(account.label());
+			return account != null && copyToClipboard(account.label(), "Discord");
 		}
 		// An open menu eats the click wherever it lands: on an entry it runs
 		// it, anywhere else it just closes, which is what a menu should do.
@@ -1092,16 +1092,17 @@ public class ProfileScreen extends Screen {
 	/**
 	 * Puts one string on the clipboard.
 	 *
-	 * <p>The click plays the usual UI sound and nothing else is shown: the
-	 * pointer over the text already says it is clickable.
+	 * <p>The click plays the usual UI sound and a toast names what was copied,
+	 * unless toasts for copying are turned off.
 	 */
-	private boolean copyToClipboard(String text) {
+	private boolean copyToClipboard(String text, String kind) {
 		if (text == null || text.isBlank()) {
 			return false;
 		}
 		MinecraftClient.getInstance().keyboard.setClipboard(text);
 		MinecraftClient.getInstance().getSoundManager()
 				.play(PositionedSoundInstance.ui(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+		CopyToast.show(kind + ": " + text);
 		return true;
 	}
 
@@ -1537,7 +1538,9 @@ public class ProfileScreen extends Screen {
 						// The file itself rather than a picture of it, so
 						// pasting into a folder or an upload box gives a skin
 						// someone can actually use.
-						WindowsClipboard.putFile(file);
+						if (WindowsClipboard.putFile(file)) {
+							CopyToast.show("Skin file " + file.getFileName());
+						}
 						return;
 					}
 					EssentialSkins.add(file, skinName(entry), entry.slim());
@@ -2066,7 +2069,8 @@ public class ProfileScreen extends Screen {
 				Math.round(exportLeft * factor), Math.round(exportTop * factor),
 				Math.round((exportRight - exportLeft) * factor),
 				Math.round((exportBottom - exportTop) * factor),
-				() -> exporting = false);
+				() -> exporting = false,
+				() -> CopyToast.show("Profile image of " + playerName));
 	}
 
 	/**
