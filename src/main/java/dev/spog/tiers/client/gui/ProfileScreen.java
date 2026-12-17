@@ -1484,9 +1484,10 @@ public class ProfileScreen extends Screen {
 		int menuWidth = widest + MENU_PADDING * 4;
 		int menuHeight = labels.size() * MENU_ROW_HEIGHT + MENU_PADDING * 2;
 
-		// Nudged back inside the window rather than opening off the edge.
-		int left = (int) Math.min(x, width - menuWidth - 1);
-		int top = (int) Math.min(y, height - menuHeight - 1);
+		// Opened the other way along whichever axis would run off the window:
+		// left of the pointer near the right edge, above it near the bottom.
+		int left = (int) (x + menuWidth > width - 1 ? x - menuWidth : x);
+		int top = (int) (y + menuHeight > height - 1 ? y - menuHeight : y);
 		tileMenu = new TileMenu(entry, List.copyOf(labels),
 				Math.max(0, left), Math.max(0, top), menuWidth);
 	}
