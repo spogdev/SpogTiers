@@ -3,6 +3,7 @@ package dev.spog.tiers.client.gui;
 import dev.spog.spore.ui.theme.SporeDraw;
 import dev.spog.spore.ui.theme.SporeTheme;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gl.RenderPipelines;
@@ -243,9 +244,17 @@ public class Dropdown<T> {
 		return true;
 	}
 
-	/** Always below the control, so the list opens in a predictable place. */
+	/**
+	 * Where the open list starts: below the control, unless that runs it off
+	 * the bottom of the window and there is more room above, in which case
+	 * it opens upward instead.
+	 */
 	private int listTop(TextRenderer textRenderer, int listHeight) {
-		return y + height(textRenderer) + 2;
+		int below = y + height(textRenderer) + 2;
+		int above = y - 2 - listHeight;
+		int screenHeight = MinecraftClient.getInstance().getWindow().getScaledHeight();
+		return below + listHeight > screenHeight && y > screenHeight - (y + height(textRenderer))
+				? above : below;
 	}
 
 	private Entry<T> find(T value) {
