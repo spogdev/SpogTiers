@@ -118,6 +118,18 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 		context.runOnClient(client -> CopyToast.show("Username: _Spog"));
 		context.waitTicks(20);
 		context.takeScreenshot("spogtiers-copy-toast");
+		// In a shorter window the Text Shadow dropdown sits at the bottom edge,
+		// too low for its list to fit below, so the list opens upward instead.
+		context.getInput().resizeWindow(854, 400);
+		context.waitTicks(5);
+		context.getInput().setCursorPos(100, 352);
+		context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(5);
+		context.takeScreenshot("spogtiers-dropdown-flipped");
+		context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+		context.getInput().resizeWindow(854, 480);
+		context.waitTicks(5);
 		context.runOnClient(client -> {
 			client.options.guiScale().set(1);
 			client.resizeGui();
