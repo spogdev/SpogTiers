@@ -159,7 +159,7 @@ public final class TagEditor {
 	 * How wide the side panels are when there is room; the centre takes what
 	 * is left.
 	 */
-	private static final int SIDE_WIDTH = 222;
+	private static final int SIDE_WIDTH = 266;
 
 	/**
 	 * The narrowest the preview is squeezed to. Past this the side panels give
