@@ -70,6 +70,18 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 			}
 		});
 
+		// Partway through the wipe between two tabs, the boxed Tier Tagger among them.
+		context.runOnClient(client -> screen.openTabForTest(ConfigScreen.Tab.NAMETAG));
+		context.waitTick();
+		context.takeScreenshot("spogtiers-wipe-to-tagger");
+		context.waitTicks(20);
+		context.runOnClient(client -> screen.openTabForTest(ConfigScreen.Tab.TAB));
+		context.waitTick();
+		context.takeScreenshot("spogtiers-wipe-from-tagger");
+		context.waitTicks(20);
+		// Everything after looks straight at a settled page.
+		dev.spog.spore.ui.screen.Glide.enabled = false;
+
 		for (ConfigScreen.Tab tab : ConfigScreen.Tab.values()) {
 			context.runOnClient(client -> screen.openTabForTest(tab));
 			context.waitTicks(5);

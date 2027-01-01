@@ -6,6 +6,7 @@ import dev.spog.spore.ui.screen.SporeConfigScreen;
 import dev.spog.spore.ui.screen.SporeTab;
 import dev.spog.spore.ui.screen.Zone;
 import dev.spog.spore.ui.theme.SporeTheme;
+import dev.spog.spore.ui.widget.SporeButton;
 import dev.spog.spore.ui.widget.SporeDropdown;
 import dev.spog.spore.ui.widget.SporeSlider;
 import dev.spog.spore.ui.widget.SporeTextBox;
@@ -114,6 +115,12 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	{
 	}
 
+	/** The gap between the footer's link buttons, and between the last one and Done. */
+	private static final int LINK_GAP = 4;
+
+	/** The buttons beside Done that open the mod's pages elsewhere. */
+	private List<LinkButton> links = List.of();
+
 	public ConfigScreen(Screen parent) {
 		super(parent, Text.literal("SpogTiers"), Tab.values(), Tab.GENERAL);
 	}
@@ -164,6 +171,26 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 				Text.literal("Search"), value -> tierQuery = value));
 		tierSearch.setHint(Text.literal("Search gamemodes"));
 		tierSearch.setValue(tierQuery);
+
+		// Beside Done, which is the first of the library's buttons.
+		SporeButton done = children().stream().filter(SporeButton.class::isInstance)
+				.map(SporeButton.class::cast).findFirst().orElseThrow();
+		int step = LINK_GAP + LinkButton.SIZE;
+		int left = done.getX() - 3 * step;
+		links = List.of(
+				new LinkButton(left, done.getY(), "discord", "Join the Discord",
+						"https://discord.com/invite/3sdSqVqPwq"),
+				new LinkButton(left + step, done.getY(), "modrinth", "SpogTiers on Modrinth",
+						"https://modrinth.com/mod/spogtiers"),
+				new LinkButton(left + 2 * step, done.getY(), "kofi", "Support on Ko-fi",
+						"https://ko-fi.com/spogdev"));
+		links.forEach(this::addDrawableChild);
+	}
+
+	/** Changing tabs slides the old page off and the new one on. */
+	@Override
+	protected boolean slidesBetweenTabs() {
+		return true;
 	}
 
 	/**
@@ -1032,6 +1059,13 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	@Override
 	protected void drawTabOverlay(DrawContext graphics, Tab tab,
 			int mouseX, int mouseY) {
+		// Whichever link is under the pointer is named above it.
+		for (LinkButton link : links) {
+			if (link.isHovered()) {
+				dev.spog.spore.ui.screen.Tooltips.drawPointing(graphics, textRenderer, link.getMessage().getString(),
+						link.getX() + LinkButton.SIZE / 2, link.getY(), width);
+			}
+		}
 		if (tab != Tab.NAMETAG) {
 			return;
 		}
