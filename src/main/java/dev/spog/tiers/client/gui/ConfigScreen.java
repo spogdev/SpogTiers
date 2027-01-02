@@ -323,7 +323,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 				SpogTiersConfig.TooltipStyle::title);
 		body.dropdown("Tooltip Style", tooltipStyle, config.tooltipStyle,
 				"Unlocked tooltips follow the pointer; Locked ones stay pinned "
-						+ "to what they describe");
+						+ "to what they describe, with a tier's on the side chosen");
 
 		body.section("Toggle Elements");
 

@@ -260,9 +260,18 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 			for (int i = 0; i < spots.length; i++) {
 				context.getInput().setCursorPos(spots[i][0], spots[i][1]);
 				context.waitTicks(3);
-				context.takeScreenshot("spogtiers-tooltip-" + style.title().toLowerCase() + "-" + i);
+				context.takeScreenshot("spogtiers-tooltip-" + style.name().toLowerCase(Locale.ROOT) + "-" + i);
 			}
 		}
+		// Wider, where a tier's tooltip has room on the right of its card; in
+		// the window above it has to take the left.
+		context.getInput().resizeWindow(1280, 480);
+		context.waitTicks(5);
+		context.getInput().setCursorPos(770, 96);
+		context.waitTicks(3);
+		context.takeScreenshot("spogtiers-tooltip-right-wide");
+		context.getInput().resizeWindow(854, 480);
+		context.waitTicks(5);
 		context.runOnClient(client -> dev.spog.tiers.SpogTiersClient.config().tooltipStyle =
 				dev.spog.tiers.config.SpogTiersConfig.TooltipStyle.UNLOCKED);
 		context.getInput().setCursorPos(0, 0);
