@@ -77,6 +77,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	}
 
 	private SporeDropdown<SpogTiersConfig.SortOrder> sortOrder;
+	private SporeDropdown<SpogTiersConfig.TooltipStyle> tooltipStyle;
 
 	/** Tiers tab: which palette the HT/MT/LT colours come from. */
 	private SporeDropdown<SpogTiersConfig.TierPalette> tierPalette;
@@ -148,6 +149,10 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		});
 		sortOrder = new SporeDropdown<>(value -> {
 			config.sortOrder = value;
+			config.save();
+		});
+		tooltipStyle = new SporeDropdown<>(value -> {
+			config.tooltipStyle = value;
 			config.save();
 		});
 		tierPalette = new SporeDropdown<>(value -> {
@@ -298,7 +303,7 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 	/**
 	 * The Profiles tab: how a profile is ordered, then what it shows.
 	 *
-	 * <p>Two sections. General holds the one setting that is about ordering
+	 * <p>Two sections. General holds the settings that are about presentation
 	 * rather than content; everything that turns a part of the profile on or
 	 * off is a Toggle Elements row, which is a long list and reads better
 	 * under its own heading than appended to a section about sorting.
@@ -312,6 +317,12 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 				SpogTiersConfig.SortOrder::title);
 		body.dropdown("Sorting", sortOrder, config.sortOrder,
 				"How the rows inside each tierlist card are ordered");
+
+		tooltipStyle.setEnumEntries(SpogTiersConfig.TooltipStyle.values(),
+				SpogTiersConfig.TooltipStyle::title);
+		body.dropdown("Tooltip Style", tooltipStyle, config.tooltipStyle,
+				"Unlocked tooltips follow the pointer; Locked ones stay pinned "
+						+ "to what they describe");
 
 		body.section("Toggle Elements");
 
