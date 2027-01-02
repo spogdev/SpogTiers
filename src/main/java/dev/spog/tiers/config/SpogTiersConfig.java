@@ -742,6 +742,26 @@ public class SpogTiersConfig {
 		}
 	}
 
+	/** How the tooltips on a profile are placed. */
+	public TooltipStyle tooltipStyle = TooltipStyle.UNLOCKED;
+
+	public enum TooltipStyle {
+		/** Beside the pointer, following it. */
+		UNLOCKED("Unlocked"),
+		/** Pinned to what is hovered, with an arrow pointing at it. */
+		LOCKED("Locked");
+
+		private final String title;
+
+		TooltipStyle(String title) {
+			this.title = title;
+		}
+
+		public String title() {
+			return title;
+		}
+	}
+
 	/** Panel background opacity, 0-255. */
 	public int panelOpacity = 190;
 
@@ -1066,6 +1086,9 @@ public class SpogTiersConfig {
 		}
 		if (tabSortLimit > TAB_SORT_LIMIT_MAX) {
 			tabSortLimit = TAB_SORT_LIMIT_MAX;
+		}
+		if (tooltipStyle == null) {
+			tooltipStyle = TooltipStyle.UNLOCKED;
 		}
 		if (iconStyle == null) {
 			iconStyle = IconStyle.DEFAULT;

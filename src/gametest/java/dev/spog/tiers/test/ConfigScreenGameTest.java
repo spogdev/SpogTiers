@@ -213,6 +213,36 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 		context.waitTicks(5);
 		context.getInput().setCursorPos(0, 0);
 
+		// A profile's tooltips, following the pointer and then locked to what
+		// they describe. Made-up ranks, so nothing depends on a live tierlist.
+		java.util.UUID player = new java.util.UUID(0x4000L, 0x8000000000000001L);
+		context.runOnClient(client -> {
+			var tiers = new dev.spog.tiers.data.PlayerTiers(TierList.MCTIERS, "Tooltips",
+					System.currentTimeMillis());
+			tiers.region("NA");
+			tiers.put(Gamemode.SWORD, dev.spog.tiers.data.Tier.parseLabel("HT1", 0));
+			tiers.put(Gamemode.NETH_POT, dev.spog.tiers.data.Tier.parseLabel("LT3", 0));
+			var cache = dev.spog.tiers.SpogTiersClient.cache();
+			cache.put(player, TierList.MCTIERS, tiers);
+			cache.markComplete(player);
+		});
+		context.setScreen(() -> new dev.spog.tiers.client.gui.ProfileScreen(
+				new com.mojang.authlib.GameProfile(player, "Tooltips")));
+		context.waitTicks(20);
+		for (var style : dev.spog.tiers.config.SpogTiersConfig.TooltipStyle.values()) {
+			context.runOnClient(client ->
+					dev.spog.tiers.SpogTiersClient.config().tooltipStyle = style);
+			int[][] spots = {{480, 96}, {480, 127}, {150, 56}, {233, 420}};
+			for (int i = 0; i < spots.length; i++) {
+				context.getInput().setCursorPos(spots[i][0], spots[i][1]);
+				context.waitTicks(3);
+				context.takeScreenshot("spogtiers-tooltip-" + style.title().toLowerCase() + "-" + i);
+			}
+		}
+		context.runOnClient(client -> dev.spog.tiers.SpogTiersClient.config().tooltipStyle =
+				dev.spog.tiers.config.SpogTiersConfig.TooltipStyle.UNLOCKED);
+		context.getInput().setCursorPos(0, 0);
+
 		// The harness requires the client to end on the title screen, so one
 		// test cannot leave a screen open for the next to trip over.
 		context.setScreen(TitleScreen::new);
