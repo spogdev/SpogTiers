@@ -604,7 +604,7 @@ public class ProfileScreen extends Screen {
 		// which. Drawn last so it sits over the panel rather than under it.
 		if (overDiscordMore(mouseX, mouseY)) {
 			drawLabelTooltip(graphics, String.join(", ", discordMore), mouseX, mouseY,
-					new Anchor((discordMoreLeft + discordMoreRight) / 2, discordMoreTop,
+					new Anchor(discordMoreLeft, discordMoreTop, discordMoreRight,
 							discordMoreBottom));
 		}
 
@@ -1910,8 +1910,8 @@ public class ProfileScreen extends Screen {
 				&& localY >= textY - 3 && localY <= textY + font.lineHeight + 2) {
 			headerHover = card.list();
 			cardAnchor = onScreen(
-					headerX + (LOGO_SIZE + 4 + font.width(title)) / 2.0f,
-					textY - 3, textY + font.lineHeight + 2);
+					headerX, textY - 3, headerX + LOGO_SIZE + 4 + font.width(title),
+					textY + font.lineHeight + 2);
 		}
 
 		if (showRank) {
@@ -1947,7 +1947,8 @@ public class ProfileScreen extends Screen {
 			if (localX >= x && localX <= x + cardWidth
 					&& localY >= textY - 2 && localY < textY + ROW_HEIGHT - 2) {
 				hover = new Hover(card.list(), row);
-				cardAnchor = onScreen(x + cardWidth / 2.0f, textY - 2, textY + ROW_HEIGHT - 2);
+				cardAnchor = onScreen(x, textY - 2, x + cardWidth,
+						textY + ROW_HEIGHT - 2);
 			}
 
 			int labelX = textX;
@@ -2412,7 +2413,8 @@ public class ProfileScreen extends Screen {
 				+ (bar ? 10 : 0);
 
 		// Sized against the card it belongs to, so the two read as one object.
-		openTooltip(graphics, boxWidth, boxHeight, cardScale, mouseX, mouseY, cardAnchor);
+		openTooltip(graphics, boxWidth, boxHeight, cardScale, mouseX, mouseY, cardAnchor,
+				true);
 
 		int lineY = TOOLTIP_PADDING;
 		for (Line line : lines) {
@@ -2541,22 +2543,20 @@ public class ProfileScreen extends Screen {
 		return Math.min(SKIN_WIDTH, profileWidth() - CARD_PADDING * 2);
 	}
 
-	/**
-	 * What a tooltip explains, in screen space: the middle of it across, and
-	 * its top and bottom edges.
-	 */
-	private record Anchor(int x, int top, int bottom) {
+	/** The bounds of what a tooltip explains, in screen space. */
+	private record Anchor(int left, int top, int right, int bottom) {
 	}
 
 	private static Anchor anchorOf(AbstractWidget widget) {
-		return new Anchor(widget.getX() + widget.getWidth() / 2, widget.getY(),
-				widget.getY() + widget.getHeight());
+		return new Anchor(widget.getX(), widget.getY(),
+				widget.getX() + widget.getWidth(), widget.getY() + widget.getHeight());
 	}
 
 	/** An anchor measured inside the cards, brought out of their transform. */
-	private Anchor onScreen(float x, int top, int bottom) {
-		return new Anchor(cardOriginX + Math.round(x * cardScale),
+	private Anchor onScreen(int left, int top, int right, int bottom) {
+		return new Anchor(cardOriginX + Math.round(left * cardScale),
 				cardOriginY + Math.round(top * cardScale),
+				cardOriginX + Math.round(right * cardScale),
 				cardOriginY + Math.round(bottom * cardScale));
 	}
 
@@ -2570,37 +2570,43 @@ public class ProfileScreen extends Screen {
 	 * Places a tooltip and draws its empty box, leaving the pose at the box's
 	 * corner and scale for the caller to draw the contents into and then pop.
 	 *
-	 * <p>Unlocked, it sits beside the pointer. Locked, it is centred above its
-	 * anchor with a triangle pointing at it, or below when there is no room
-	 * above; the box slides sideways to stay on screen while the triangle
-	 * stays on the anchor.
+	 * <p>Unlocked, it sits next to the pointer. Locked, it is pinned to its
+	 * anchor with a triangle pointing at it: to the side the setting names
+	 * when {@code beside}, and otherwise above. Either takes the opposite side
+	 * when only that one has room. The box slides along the anchor to stay on
+	 * screen while the triangle stays on it.
 	 */
 	private void openTooltip(GuiGraphicsExtractor graphics, int boxWidth, int boxHeight, float scale,
-			int mouseX, int mouseY, Anchor anchor) {
+			int mouseX, int mouseY, Anchor anchor, boolean beside) {
 		int drawnWidth = Math.round(boxWidth * scale);
 		int drawnHeight = Math.round(boxHeight * scale);
-		int lowest = Math.max(TOOLTIP_MARGIN, height - drawnHeight - TOOLTIP_MARGIN);
-		boolean locked = SpogTiersClient.config().tooltipStyle
-				== SpogTiersConfig.TooltipStyle.LOCKED;
+		SpogTiersConfig.TooltipStyle style = SpogTiersClient.config().tooltipStyle;
+		boolean locked = style != SpogTiersConfig.TooltipStyle.UNLOCKED;
+		int reach = Math.round(TOOLTIP_ARROW * scale) + 1;
+		int middleX = (anchor.left() + anchor.right()) / 2;
+		int middleY = (anchor.top() + anchor.bottom()) / 2;
 
 		int boxX;
 		int boxY;
-		boolean above = true;
-		if (locked) {
-			int reach = Math.round(TOOLTIP_ARROW * scale) + 1;
-			boxX = Math.clamp(anchor.x() - drawnWidth / 2, TOOLTIP_MARGIN,
-					Math.max(TOOLTIP_MARGIN, width - drawnWidth - TOOLTIP_MARGIN));
-			int over = anchor.top() - reach - drawnHeight;
-			int under = anchor.bottom() + reach;
-			// Above unless only below has room. With room on neither side it
-			// takes the larger one and is held on screen.
-			above = over >= TOOLTIP_MARGIN
-					|| under > lowest && anchor.top() > height - anchor.bottom();
-			boxY = Math.clamp(above ? over : under, TOOLTIP_MARGIN, lowest);
-		} else {
+		// Whether the box comes before its anchor: left of it, or above it.
+		boolean before = true;
+		if (!locked) {
 			boxX = Tooltips.x(mouseX, drawnWidth, width);
-			boxY = Math.clamp(mouseY - 8, TOOLTIP_MARGIN, lowest);
+			boxY = mouseY - 8;
+		} else if (beside) {
+			before = comesBefore(style == SpogTiersConfig.TooltipStyle.LOCKED_LEFT,
+					anchor.left(), anchor.right(), drawnWidth + reach, width);
+			boxX = before ? anchor.left() - reach - drawnWidth : anchor.right() + reach;
+			boxY = middleY - drawnHeight / 2;
+		} else {
+			before = comesBefore(true, anchor.top(), anchor.bottom(), drawnHeight + reach, height);
+			boxX = middleX - drawnWidth / 2;
+			boxY = before ? anchor.top() - reach - drawnHeight : anchor.bottom() + reach;
 		}
+		boxX = Math.clamp(boxX, TOOLTIP_MARGIN,
+				Math.max(TOOLTIP_MARGIN, width - drawnWidth - TOOLTIP_MARGIN));
+		boxY = Math.clamp(boxY, TOOLTIP_MARGIN,
+				Math.max(TOOLTIP_MARGIN, height - drawnHeight - TOOLTIP_MARGIN));
 
 		graphics.pose().pushMatrix();
 		graphics.pose().translate(boxX, boxY);
@@ -2608,10 +2614,33 @@ public class ProfileScreen extends Screen {
 		drawCardFrame(graphics, 0, 0, boxWidth, boxHeight);
 		fillInsideFrame(graphics, 0, 0, boxWidth, boxHeight, TOOLTIP_FILL);
 		if (locked) {
-			int tip = Math.clamp(Math.round((anchor.x() - boxX) / scale),
-					TOOLTIP_ARROW + 2, boxWidth - TOOLTIP_ARROW - 3);
-			drawTooltipArrow(graphics, tip, above ? boxHeight - 1 : 0, above ? 1 : -1);
+			int along = beside ? boxHeight : boxWidth;
+			int across = beside ? boxWidth : boxHeight;
+			int tip = Math.clamp(
+					Math.round((beside ? middleY - boxY : middleX - boxX) / scale),
+					TOOLTIP_ARROW + 2, along - TOOLTIP_ARROW - 3);
+			drawTooltipArrow(graphics, beside, tip, before ? across - 1 : 0, before ? 1 : -1);
 		}
+	}
+
+	/**
+	 * Which side of its anchor a locked tooltip takes along one axis: the
+	 * wanted one if it has room, then the other, then whichever has more.
+	 *
+	 * @param needed the room the box and its triangle take
+	 * @param limit the screen's size along this axis
+	 * @return true for the side before the anchor, left or above
+	 */
+	private static boolean comesBefore(boolean wanted, int start, int end, int needed, int limit) {
+		int roomBefore = start - TOOLTIP_MARGIN;
+		int roomAfter = limit - TOOLTIP_MARGIN - end;
+		if ((wanted ? roomBefore : roomAfter) >= needed) {
+			return wanted;
+		}
+		if ((wanted ? roomAfter : roomBefore) >= needed) {
+			return !wanted;
+		}
+		return roomBefore > roomAfter;
 	}
 
 	/**
@@ -2619,21 +2648,34 @@ public class ProfileScreen extends Screen {
 	 * out. Its first row is fill alone, laid over that border to open it, so
 	 * the box and the triangle read as one outline.
 	 *
-	 * @param step 1 to point down, -1 to point up
+	 * @param sideways whether it points left or right rather than up or down
+	 * @param tip where its point is along the edge it sits on
+	 * @param edge where that edge's border is
+	 * @param step 1 to point right or down, -1 to point left or up
 	 */
-	private static void drawTooltipArrow(GuiGraphicsExtractor graphics, int tip, int y, int step) {
+	private static void drawTooltipArrow(GuiGraphicsExtractor graphics, boolean sideways, int tip, int edge,
+			int step) {
 		for (int i = 0; i <= TOOLTIP_ARROW; i++) {
 			int half = TOOLTIP_ARROW - i;
-			int row = y + i * step;
+			int row = edge + i * step;
 			if (half > 0) {
-				graphics.fill(tip - half + 1, row, tip + half, row + 1, TOOLTIP_FILL);
+				arrowRow(graphics, sideways, row, tip - half + 1, tip + half, TOOLTIP_FILL);
 			}
 			if (i > 0) {
-				graphics.fill(tip - half, row, tip - half + 1, row + 1, CARD_BORDER);
+				arrowRow(graphics, sideways, row, tip - half, tip - half + 1, CARD_BORDER);
 			}
 			if (i > 0 && half > 0) {
-				graphics.fill(tip + half, row, tip + half + 1, row + 1, CARD_BORDER);
+				arrowRow(graphics, sideways, row, tip + half, tip + half + 1, CARD_BORDER);
 			}
+		}
+	}
+
+	private static void arrowRow(GuiGraphicsExtractor graphics, boolean sideways, int row, int from, int to,
+			int colour) {
+		if (sideways) {
+			graphics.fill(row, from, row + 1, to, colour);
+		} else {
+			graphics.fill(from, row, to, row + 1, colour);
 		}
 	}
 
@@ -2644,7 +2686,7 @@ public class ProfileScreen extends Screen {
 		int boxWidth = font.width(text) + TOOLTIP_PADDING * 2;
 		int boxHeight = font.lineHeight + TOOLTIP_PADDING * 2;
 
-		openTooltip(graphics, boxWidth, boxHeight, 1.0f, mouseX, mouseY, anchor);
+		openTooltip(graphics, boxWidth, boxHeight, 1.0f, mouseX, mouseY, anchor, false);
 		graphics.text(font, Component.literal(text),
 				TOOLTIP_PADDING, TOOLTIP_PADDING, 0xFFE4EAF2);
 		graphics.pose().popMatrix();
@@ -2664,7 +2706,8 @@ public class ProfileScreen extends Screen {
 		int boxHeight = font.lineHeight + TOOLTIP_PADDING * 2;
 
 		// This one hangs off a card header, so it matches the cards as well.
-		openTooltip(graphics, boxWidth, boxHeight, cardScale, mouseX, mouseY, cardAnchor);
+		openTooltip(graphics, boxWidth, boxHeight, cardScale, mouseX, mouseY, cardAnchor,
+				false);
 		graphics.text(font, Component.literal(text),
 				TOOLTIP_PADDING, TOOLTIP_PADDING, 0xFFE4EAF2);
 		graphics.pose().popMatrix();
@@ -2679,7 +2722,7 @@ public class ProfileScreen extends Screen {
 		int boxHeight = font.lineHeight + TOOLTIP_PADDING * 2;
 
 		openTooltip(graphics, boxWidth, boxHeight, 1.0f, mouseX, mouseY,
-				new Anchor((tagLeft + tagRight) / 2, tagTop, tagBottom));
+				new Anchor(tagLeft, tagTop, tagRight, tagBottom), false);
 		graphics.text(font, Component.literal(name),
 				TOOLTIP_PADDING, TOOLTIP_PADDING, color);
 		graphics.pose().popMatrix();
