@@ -1,5 +1,6 @@
 package dev.spog.tiers.client.gui;
 
+import dev.spog.spore.ui.screen.Glide;
 import dev.spog.spore.ui.theme.SporeDraw;
 import dev.spog.spore.ui.theme.SporeTheme;
 
@@ -286,6 +287,8 @@ public final class TagEditor {
 	private TagLayout.Kind creating = TagLayout.Kind.TIER;
 	private int scroll;
 	private int scrollMax;
+	/** Where the right panel is drawn on its way to {@link #scroll}; the others likewise. */
+	private final Glide scrollGlide = new Glide();
 
 	/**
 	 * The same, for the settings panel on the left.
@@ -296,6 +299,7 @@ public final class TagEditor {
 	 */
 	private int leftScroll;
 	private int leftScrollMax;
+	private final Glide leftScrollGlide = new Glide();
 
 	/**
 	 * The same, for the preview in the middle, which scrolls once a short
@@ -303,6 +307,7 @@ public final class TagEditor {
 	 */
 	private int centreScroll;
 	private int centreScrollMax;
+	private final Glide centreScrollGlide = new Glide();
 	private int centreLeft;
 	private int centreRight;
 
@@ -420,7 +425,9 @@ public final class TagEditor {
 		complaint = null;
 		dragging = null;
 		scroll = 0;
+		scrollGlide.jump(0);
 		leftScroll = 0;
+		leftScrollGlide.jump(0);
 		history.clear();
 		// The player's own name to start with: the preview is most useful
 		// showing the tag they will actually be wearing.
@@ -941,7 +948,8 @@ public final class TagEditor {
 		SpogTiersConfig config = SpogTiersClient.config();
 		panel(graphics, left, top, right, bottom);
 		int x = left + PADDING;
-		int y = top + PADDING - leftScroll;
+		int shown = leftScrollGlide.toward(leftScroll);
+		int y = top + PADDING - shown;
 
 		// Clipped to the panel so scrolled-away rows do not draw over the
 		// tabs above or the footer below. Inside the border, which stays put.
@@ -1049,7 +1057,7 @@ public final class TagEditor {
 
 		// How far the content ran past the bottom, so scrolling knows its
 		// limit. Measured from the unscrolled height, hence adding it back.
-		leftScrollMax = Math.max(0, (y + leftScroll) - bottom + PADDING);
+		leftScrollMax = Math.max(0, (y + shown) - bottom + PADDING);
 		if (leftScrollMax == 0) {
 			leftScroll = 0;
 		} else {
@@ -1057,7 +1065,7 @@ public final class TagEditor {
 			// taller -- must not stay scrolled past its own end.
 			leftScroll = Math.min(leftScroll, leftScrollMax);
 		}
-		drawScrollHint(graphics, right, top, bottom, leftScroll, leftScrollMax);
+		drawScrollHint(graphics, right, top, bottom, shown, leftScrollMax);
 	}
 
 	/** Whether the pointer is over a settings row, which is 16 tall. */
@@ -1085,7 +1093,8 @@ public final class TagEditor {
 		// Clipped to the panel, so on a short window what runs past its foot
 		// scrolls into view rather than drawing out over the screen below.
 		graphics.enableScissor(left + 1, top + 1, right - 1, bottom - 1);
-		int y = top + PADDING - centreScroll;
+		int shown = centreScrollGlide.toward(centreScroll);
+		int y = top + PADDING - shown;
 		graphics.drawTextWithShadow(font, Text.literal("Editor"), left + PADDING, y, LABEL_COLOR);
 		y += font.fontHeight + 8;
 
@@ -1189,15 +1198,15 @@ public final class TagEditor {
 		// ROW_HEIGHT, so measuring the gap with the pitch left more space
 		// under the row than the padding either side of it.
 		int room = complaint == null ? 0 : font.fontHeight + 3;
-		int codeY = Math.max(y + room, bottom - PADDING - BUTTON_HEIGHT - centreScroll);
+		int codeY = Math.max(y + room, bottom - PADDING - BUTTON_HEIGHT - shown);
 		drawCodeRow(graphics, left, codeY, right, mouseX, mouseY);
 		graphics.disableScissor();
 
 		// How far the content ran past the foot, so scrolling knows its limit.
 		// Measured unscrolled, hence adding the offset back.
-		centreScrollMax = Math.max(0, codeY + BUTTON_HEIGHT + PADDING + centreScroll - bottom);
+		centreScrollMax = Math.max(0, codeY + BUTTON_HEIGHT + PADDING + shown - bottom);
 		centreScroll = Math.min(centreScroll, centreScrollMax);
-		drawScrollHint(graphics, right, top, bottom, centreScroll, centreScrollMax);
+		drawScrollHint(graphics, right, top, bottom, shown, centreScrollMax);
 	}
 
 	/**
@@ -1443,7 +1452,8 @@ public final class TagEditor {
 			return;
 		}
 
-		int y = top + PADDING - scroll;
+		int shown = scrollGlide.toward(scroll);
+		int y = top + PADDING - shown;
 		// Clipped to the area above the footer, so scrolled content passes
 		// under it instead of drawing over the footer and the border.
 		graphics.enableScissor(left + 1, top + 1, right - 1, footer);
@@ -1550,13 +1560,13 @@ public final class TagEditor {
 		graphics.disableScissor();
 
 		// How far the content ran past the footer, so scrolling knows its limit.
-		scrollMax = Math.max(0, (y + scroll) - footer + PADDING);
+		scrollMax = Math.max(0, (y + shown) - footer + PADDING);
 		if (scrollMax == 0) {
 			scroll = 0;
 		} else {
 			scroll = Math.min(scroll, scrollMax);
 		}
-		drawScrollHint(graphics, right, top, footer, scroll, scrollMax);
+		drawScrollHint(graphics, right, top, footer, shown, scrollMax);
 
 		if (nameField != null && nameField.visible) {
 			nameField.renderWidget(graphics, mouseX, mouseY, 0.0f);
@@ -1696,6 +1706,7 @@ public final class TagEditor {
 					&& mouseY >= hit.top() && mouseY < hit.bottom()) {
 				selected = hit.element();
 				scroll = 0;
+				scrollGlide.jump(0);
 				closeDropdowns();
 				// The boxes give up focus when an element is picked up. A
 				// focused box owns the drag -- it is selecting text -- and
@@ -1900,7 +1911,7 @@ public final class TagEditor {
 		// visible on a very long panel.
 		int thumb = Math.max(12, track * height / (height + max));
 		int travel = track - thumb;
-		int y = top + 2 + (max == 0 ? 0 : travel * offset / max);
+		int y = top + 2 + (max == 0 ? 0 : travel * Math.min(offset, max) / max);
 		graphics.fill(right - 4, top + 2, right - 2, bottom - 2, 0x30FFFFFF);
 		graphics.fill(right - 4, y, right - 2, y + thumb, 0x80B9C4D0);
 	}
