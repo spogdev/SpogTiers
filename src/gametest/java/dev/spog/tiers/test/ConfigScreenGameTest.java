@@ -95,6 +95,30 @@ public class ConfigScreenGameTest implements FabricClientGameTest {
 		context.waitTicks(5);
 		context.takeScreenshot("spogtiers-nametag-hover");
 
+		// A short window, where all three of the editor's panes scroll once a
+		// tier is picked: each caught gliding, then where it came to rest.
+		context.getInput().resizeWindow(854, 200);
+		context.waitTicks(5);
+		context.getInput().setCursorPos(386, 97);
+		context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(5);
+		for (int x : new int[] {150, 427, 700}) {
+			context.getInput().setCursorPos(x, 100);
+			context.waitTicks(2);
+			dev.spog.spore.ui.screen.Glide.enabled = true;
+			context.getInput().scroll(-10);
+			context.waitTick();
+			context.takeScreenshot("spogtiers-pane-gliding-" + x);
+			context.waitTicks(20);
+			context.takeScreenshot("spogtiers-pane-glided-" + x);
+			dev.spog.spore.ui.screen.Glide.enabled = false;
+		}
+		context.getInput().resizeWindow(854, 480);
+		context.runOnClient(client -> screen.openTabForTest(ConfigScreen.Tab.GENERAL));
+		context.waitTicks(5);
+		context.runOnClient(client -> screen.openTabForTest(ConfigScreen.Tab.NAMETAG));
+		context.waitTicks(5);
+
 		// A narrower window, where the side panels give up width to the
 		// preview and their labels are cut short to fit.
 		context.getInput().resizeWindow(560, 480);
