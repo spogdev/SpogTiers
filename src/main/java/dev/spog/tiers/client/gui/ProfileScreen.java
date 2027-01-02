@@ -1947,8 +1947,9 @@ public class ProfileScreen extends Screen {
 			if (localX >= x && localX <= x + cardWidth
 					&& localY >= textY - 2 && localY < textY + ROW_HEIGHT - 2) {
 				hover = new Hover(card.list(), row);
-				cardAnchor = onScreen(x, textY - 2, x + cardWidth,
-						textY + ROW_HEIGHT - 2);
+				// The label's capitals rather than the row, whose middle is
+				// lower: the arrow points at the middle of the text.
+				cardAnchor = onScreen(x, textY, x + cardWidth, textY + 6);
 			}
 
 			int labelX = textX;
@@ -2544,7 +2545,7 @@ public class ProfileScreen extends Screen {
 	}
 
 	/** The bounds of what a tooltip explains, in screen space. */
-	private record Anchor(int left, int top, int right, int bottom) {
+	private record Anchor(float left, float top, float right, float bottom) {
 	}
 
 	private static Anchor anchorOf(AbstractWidget widget) {
@@ -2554,10 +2555,8 @@ public class ProfileScreen extends Screen {
 
 	/** An anchor measured inside the cards, brought out of their transform. */
 	private Anchor onScreen(int left, int top, int right, int bottom) {
-		return new Anchor(cardOriginX + Math.round(left * cardScale),
-				cardOriginY + Math.round(top * cardScale),
-				cardOriginX + Math.round(right * cardScale),
-				cardOriginY + Math.round(bottom * cardScale));
+		return new Anchor(cardOriginX + left * cardScale, cardOriginY + top * cardScale,
+				cardOriginX + right * cardScale, cardOriginY + bottom * cardScale);
 	}
 
 	/** How tall a locked tooltip's triangle is; it is twice as wide, plus one. */
@@ -2583,11 +2582,11 @@ public class ProfileScreen extends Screen {
 		SpogTiersConfig.TooltipStyle style = SpogTiersClient.config().tooltipStyle;
 		boolean locked = style != SpogTiersConfig.TooltipStyle.UNLOCKED;
 		int reach = Math.round(TOOLTIP_ARROW * scale) + 1;
-		int middleX = (anchor.left() + anchor.right()) / 2;
-		int middleY = (anchor.top() + anchor.bottom()) / 2;
+		float middleX = (anchor.left() + anchor.right()) / 2;
+		float middleY = (anchor.top() + anchor.bottom()) / 2;
 
-		int boxX;
-		int boxY;
+		float boxX;
+		float boxY;
 		// Whether the box comes before its anchor: left of it, or above it.
 		boolean before = true;
 		if (!locked) {
@@ -2597,16 +2596,26 @@ public class ProfileScreen extends Screen {
 			before = comesBefore(style == SpogTiersConfig.TooltipStyle.LOCKED_LEFT,
 					anchor.left(), anchor.right(), drawnWidth + reach, width);
 			boxX = before ? anchor.left() - reach - drawnWidth : anchor.right() + reach;
-			boxY = middleY - drawnHeight / 2;
+			boxY = middleY - drawnHeight / 2.0f;
 		} else {
 			before = comesBefore(true, anchor.top(), anchor.bottom(), drawnHeight + reach, height);
-			boxX = middleX - drawnWidth / 2;
+			boxX = middleX - drawnWidth / 2.0f;
 			boxY = before ? anchor.top() - reach - drawnHeight : anchor.bottom() + reach;
 		}
-		boxX = Math.clamp(boxX, TOOLTIP_MARGIN,
-				Math.max(TOOLTIP_MARGIN, width - drawnWidth - TOOLTIP_MARGIN));
-		boxY = Math.clamp(boxY, TOOLTIP_MARGIN,
-				Math.max(TOOLTIP_MARGIN, height - drawnHeight - TOOLTIP_MARGIN));
+		boxX = Math.round(Math.clamp(boxX, TOOLTIP_MARGIN,
+				Math.max(TOOLTIP_MARGIN, width - drawnWidth - TOOLTIP_MARGIN)));
+		boxY = Math.round(Math.clamp(boxY, TOOLTIP_MARGIN,
+				Math.max(TOOLTIP_MARGIN, height - drawnHeight - TOOLTIP_MARGIN)));
+
+		int along = beside ? boxHeight : boxWidth;
+		int tip = Math.clamp(
+				Math.round((beside ? middleY - boxY : middleX - boxX) / scale),
+				TOOLTIP_ARROW + 2, along - TOOLTIP_ARROW - 3);
+		if (locked && beside) {
+			// Nudged so the arrow's point lands exactly on the text's middle:
+			// at a card's scale, whole positions miss it by up to a pixel.
+			boxY = middleY - tip * scale;
+		}
 
 		graphics.pose().pushMatrix();
 		graphics.pose().translate(boxX, boxY);
@@ -2614,11 +2623,7 @@ public class ProfileScreen extends Screen {
 		drawCardFrame(graphics, 0, 0, boxWidth, boxHeight);
 		fillInsideFrame(graphics, 0, 0, boxWidth, boxHeight, TOOLTIP_FILL);
 		if (locked) {
-			int along = beside ? boxHeight : boxWidth;
 			int across = beside ? boxWidth : boxHeight;
-			int tip = Math.clamp(
-					Math.round((beside ? middleY - boxY : middleX - boxX) / scale),
-					TOOLTIP_ARROW + 2, along - TOOLTIP_ARROW - 3);
 			drawTooltipArrow(graphics, beside, tip, before ? across - 1 : 0, before ? 1 : -1);
 		}
 	}
@@ -2631,9 +2636,10 @@ public class ProfileScreen extends Screen {
 	 * @param limit the screen's size along this axis
 	 * @return true for the side before the anchor, left or above
 	 */
-	private static boolean comesBefore(boolean wanted, int start, int end, int needed, int limit) {
-		int roomBefore = start - TOOLTIP_MARGIN;
-		int roomAfter = limit - TOOLTIP_MARGIN - end;
+	private static boolean comesBefore(boolean wanted, float start, float end, int needed,
+			int limit) {
+		float roomBefore = start - TOOLTIP_MARGIN;
+		float roomAfter = limit - TOOLTIP_MARGIN - end;
 		if ((wanted ? roomBefore : roomAfter) >= needed) {
 			return wanted;
 		}
