@@ -748,8 +748,13 @@ public class SpogTiersConfig {
 	public enum TooltipStyle {
 		/** Beside the pointer, following it. */
 		UNLOCKED("Unlocked"),
-		/** Pinned to what is hovered, with an arrow pointing at it. */
-		LOCKED("Locked");
+		/**
+		 * Pinned to what is hovered, with an arrow pointing at it: a tier's to
+		 * the left of its card, anything else's above.
+		 */
+		LOCKED_LEFT("Locked (Left)"),
+		/** The same, with a tier's to the right of its card. */
+		LOCKED_RIGHT("Locked (Right)");
 
 		private final String title;
 
