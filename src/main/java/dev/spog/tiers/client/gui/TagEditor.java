@@ -160,20 +160,22 @@ public final class TagEditor {
 	 * How wide the side panels are when there is room; the centre takes what
 	 * is left.
 	 */
-	private static final int SIDE_WIDTH = 266;
+	private static final int SIDE_WIDTH = 256;
 
 	/**
 	 * The narrowest the preview is squeezed to. Past this the side panels give
 	 * up width instead, since the tag being arranged is what the tab is for.
+	 * Just wide enough for the creator, the plus and the three buttons after
+	 * it on one row; any less and those buttons drop to a row of their own.
 	 */
-	private static final int CENTRE_MIN = 250;
+	private static final int CENTRE_MIN = 262;
 
 	/**
 	 * The narrowest a side panel gets before both fold away into tabs. Below
 	 * this a label has room for a letter or two and the switch, which reads
 	 * as broken rather than as cut short.
 	 */
-	private static final int SIDE_MIN = 120;
+	private static final int SIDE_MIN = 114;
 
 	/** Hole PvP's icon on a nametag, as a texture for the list dropdown. */
 	private static final net.minecraft.util.Identifier HOLE_PICKAXE =
