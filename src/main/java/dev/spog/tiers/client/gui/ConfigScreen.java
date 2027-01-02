@@ -177,11 +177,11 @@ public class ConfigScreen extends SporeConfigScreen<ConfigScreen.Tab> {
 		int step = LINK_GAP + LinkButton.SIZE;
 		int left = done.getX() - 3 * step;
 		links = List.of(
-				new LinkButton(left, done.getY(), "discord", "Join the Discord",
+				new LinkButton(left, done.getY(), "discord", "Join Discord Server \ue7a1",
 						"https://discord.com/invite/3sdSqVqPwq"),
-				new LinkButton(left + step, done.getY(), "modrinth", "SpogTiers on Modrinth",
+				new LinkButton(left + step, done.getY(), "modrinth", "Open Modrinth Page \ue7a1",
 						"https://modrinth.com/mod/spogtiers"),
-				new LinkButton(left + 2 * step, done.getY(), "kofi", "Support on Ko-fi",
+				new LinkButton(left + 2 * step, done.getY(), "kofi", "Donate \ue7a1",
 						"https://ko-fi.com/spogdev"));
 		links.forEach(this::addRenderableWidget);
 	}
